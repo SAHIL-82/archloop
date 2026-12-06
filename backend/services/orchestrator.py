@@ -104,7 +104,7 @@ def _prompt(profile, purpose, constraint, remarks, source, errors, attempt):
     return p
 
 
-def _valid_code(code: str):
+def _code_check(code: str):
     if len(code) > 60_000:
         return "candidate_code too large"
     for bad in ("arm_neon.h", "immintrin.h", "x86intrin.h", "emmintrin.h", "asm(", "__asm", "#pragma omp", "<thread>", "<omp.h>"):
@@ -196,7 +196,7 @@ def _optimize(profile, purp, workload, constraint, simulate_429):
                 att["status"] = "not_vectorizable"
                 _restore(backup)
                 return finish("not_vectorizable_baseline_retained", candidate_modified=False)
-            bad = _valid_code(out["candidate_code"])
+            bad = _code_check(out["candidate_code"])
             if bad:
                 att.update(status="rejected", error=bad)
                 errors = bad
