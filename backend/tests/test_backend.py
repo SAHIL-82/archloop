@@ -122,3 +122,11 @@ def test_live_agnes_smoke():
     u = r["usage"]
     assert u["model"] in agnes_client.MODELS and u["latency_ms"] > 0 and u["prompt_tokens"] > 0
     print(f"live ok model={u['model']} pt={u['prompt_tokens']} ct={u['completion_tokens']} ms={u['latency_ms']}")
+
+
+def test_speed_gate():
+    mk = lambda o, k, b=1.5: {"ok": True, "median_ms": {"BM_Baseline_AoS": b, "BM_Candidate_OneShot": o, "BM_Candidate_KernelOnly": k}}
+    assert orch._slower(mk(0.5, 0.2), mk(0.67, 0.24)) is None
+    assert orch._slower(mk(1.0, 0.65), mk(0.67, 0.24))
+    assert orch._slower(mk(2.0, 0.1), None)
+    assert orch._code_check("#include <arm_neon.h>") and "forbidden" in orch._code_check("#include <arm_neon.h>")

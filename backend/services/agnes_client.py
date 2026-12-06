@@ -18,8 +18,16 @@ SYSTEM_PROMPT = (
     "Keep entry points `run_candidate_oneshot(const TelemetryRecord*, size_t, int32_t)` and "
     "`run_candidate_soa(const SoAData&, size_t, int32_t)` plus `SoAData`/`to_soa`. Semantics: a record passes iff "
     "valid != 0 && reading > threshold; count uint64, sum int64, max int32 (INT32_MIN if none). Results must be bit-exact. "
-    "Respond with ONE JSON object only (no markdown) with keys: diagnosis (str), strategy (str), hardware_levers (list[str]), "
-    "assumptions (list[str]), limitations (list[str]), is_vectorizable (bool), candidate_code (str: the full header, or \"\" if not vectorizable)."
+    "HARD RULES: (1) Write PORTABLE standard C++17 only. NEVER use SIMD intrinsics, vendor headers (<arm_neon.h>, <immintrin.h>, "
+    "<x86intrin.h>), inline asm, OpenMP, or threads: they fail to compile or break portability. Achieve SIMD by writing simple "
+    "countable loops over contiguous int32 arrays with __restrict, branchless masks, and several independent accumulators so Clang "
+    "auto-vectorizes (-O3 -march=native). (2) Use only #include of standard headers plus \"telemetry_types.hpp\". "
+    "(3) Keep the SoAData struct (std::vector<int32_t> reading, valid) and to_soa unchanged in signature. "
+    "(4) Use 64-bit accumulators for sum/count; widen int32 to int64 before adding. "
+    "(5) If compiler/verifier errors are provided, fix exactly those lines and simplify rather than adding complexity. "
+    "(6) Prefer the smallest correct change that improves on the current file. "
+    "Respond with ONE JSON object only (no markdown fences) with keys: diagnosis (str), strategy (str), hardware_levers (list[str]), "
+    "assumptions (list[str]), limitations (list[str]), is_vectorizable (bool), candidate_code (str: the COMPLETE header file, or \"\" if not vectorizable)."
 )
 
 

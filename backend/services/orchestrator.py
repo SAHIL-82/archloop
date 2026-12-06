@@ -107,9 +107,27 @@ def _prompt(profile, purpose, constraint, remarks, source, errors, attempt):
 def _valid_code(code: str):
     if len(code) > 60_000:
         return "candidate_code too large"
+    for bad in ("arm_neon.h", "immintrin.h", "x86intrin.h", "emmintrin.h", "asm(", "__asm", "#pragma omp", "<thread>", "<omp.h>"):
+        if bad in code:
+            return f"forbidden construct '{bad}': use portable C++17 auto-vectorizable loops only (no intrinsics/asm/threads)"
     for need in ("run_candidate_oneshot", "run_candidate_soa", "SoAData", "to_soa"):
         if need not in code:
             return f"candidate_code must define {need}"
+    return None
+
+
+def _slower(new, prior):
+    """Return a message if the new candidate is not faster than baseline AoS or the installed candidate (one-shot median)."""
+    if not new or not new.get("ok"):
+        return "benchmark failed"
+    m = new["median_ms"]
+    if m["BM_Candidate_OneShot"] >= m["BM_Baseline_AoS"]:
+        return f"one-shot {m['BM_Candidate_OneShot']} ms is not faster than baseline AoS {m['BM_Baseline_AoS']} ms."
+    if prior and prior.get("ok"):
+        p = prior["median_ms"]
+        if m["BM_Candidate_OneShot"] >= p["BM_Candidate_OneShot"] or m["BM_Candidate_KernelOnly"] >= p["BM_Candidate_KernelOnly"]:
+            return (f"one-shot {m['BM_Candidate_OneShot']} ms / kernel-only {m['BM_Candidate_KernelOnly']} ms vs current "
+                    f"{p['BM_Candidate_OneShot']} / {p['BM_Candidate_KernelOnly']} ms.")
     return None
 
 
@@ -158,6 +176,11 @@ def _optimize(profile, purp, workload, constraint, simulate_429):
         base_rem = cr.check_remarks("baseline", bflags, emit_asm=(mode == 2 and profile["emit_asm"]))
         run["baseline_remarks"] = base_rem["remarks"]
         source, errors = backup, ""
+        prior = None
+        if mode == 1:  # speed gate reference: the currently installed candidate
+            if cr.native_build()["ok"]:
+                prior = cr.run_bench(DATASETS / f"{workload}.bin")
+            run["prior_benchmark"] = prior
         for attempt in range(1, MAX_ATTEMPTS + 1):
             att = {"attempt": attempt, "stage": "agnes"}
             run["attempts"].append(att)
@@ -206,6 +229,12 @@ def _optimize(profile, purp, workload, constraint, simulate_429):
             if mode == 1:
                 att["stage"] = "bench"
                 att["benchmark"] = cr.run_bench(DATASETS / f"{workload}.bin")
+                slow = _slower(att["benchmark"], prior)
+                if slow:
+                    att.update(status="verified_but_slower", error=slow)
+                    errors = "VERIFIED BUT NOT FASTER: " + slow + " Try a different, simpler strategy that reduces work per element."
+                    source = out["candidate_code"]
+                    continue
             else:
                 att["benchmark"] = None
                 att["timing_note"] = "Cross-target: timing disabled; host logic verified only."
