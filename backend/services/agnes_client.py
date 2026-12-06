@@ -1,0 +1,122 @@
+"""Agnes AI client (OpenAI-compatible). Never logs or returns the API key."""
+import json
+import os
+import time
+
+from dotenv import load_dotenv
+
+from .paths import ROOT
+
+BASE_URL = "https://apihub.agnes-ai.com/v1"
+MODELS = ["agnes-3.0-flash", "agnes-2.5-flash"]
+REQUIRED = ["diagnosis", "strategy", "hardware_levers", "assumptions", "limitations", "is_vectorizable", "candidate_code"]
+PRICE_IN, PRICE_OUT = 0.05, 0.15  # USD per 1M tokens (list)
+BACKOFF = [1, 2, 4]
+
+SYSTEM_PROMPT = (
+    "You are a C++17 performance engineer. You may ONLY rewrite engine/include/candidate_kernel.hpp. "
+    "Keep entry points `run_candidate_oneshot(const TelemetryRecord*, size_t, int32_t)` and "
+    "`run_candidate_soa(const SoAData&, size_t, int32_t)` plus `SoAData`/`to_soa`. Semantics: a record passes iff "
+    "valid != 0 && reading > threshold; count uint64, sum int64, max int32 (INT32_MIN if none). Results must be bit-exact. "
+    "Respond with ONE JSON object only (no markdown) with keys: diagnosis (str), strategy (str), hardware_levers (list[str]), "
+    "assumptions (list[str]), limitations (list[str]), is_vectorizable (bool), candidate_code (str: the full header, or \"\" if not vectorizable)."
+)
+
+
+class AgnesError(Exception):
+    def __init__(self, msg, status=None):
+        super().__init__(msg)
+        self.status = status
+
+
+def _status(e) -> int | None:
+    return getattr(e, "status_code", None) or getattr(getattr(e, "response", None), "status_code", None)
+
+
+def validate_output(obj) -> dict:
+    if not isinstance(obj, dict):
+        raise AgnesError("response is not a JSON object")
+    missing = [k for k in REQUIRED if k not in obj]
+    if missing:
+        raise AgnesError(f"response missing fields: {missing}")
+    if not isinstance(obj["is_vectorizable"], bool) or not isinstance(obj["candidate_code"], str):
+        raise AgnesError("bad field types for is_vectorizable/candidate_code")
+    for k in ("hardware_levers", "assumptions", "limitations"):
+        if isinstance(obj[k], str):
+            obj[k] = [obj[k]]
+    return {k: obj[k] for k in REQUIRED}
+
+
+def _extract_json(text: str):
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.strip("`")
+        text = text[text.find("{"):]
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        s, e = text.find("{"), text.rfind("}")
+        if s >= 0 and e > s:
+            return json.loads(text[s:e + 1])
+        raise
+
+
+def cost_usd(pt: int, ct: int) -> float:
+    return round(pt / 1e6 * PRICE_IN + ct / 1e6 * PRICE_OUT, 8)
+
+
+def call_agnes(user_prompt: str, simulate_429: bool = False, sleep=time.sleep, client=None) -> dict:
+    """Returns {"output": {...}, "usage": {prompt_tokens, completion_tokens, latency_ms, approx_cost_usd, model, retries}}.
+    Retries 429/5xx with 1s,2s,4s backoff (max 3 retries). simulate_429 forces 429s on every attempt."""
+    if client is None:
+        load_dotenv(ROOT / ".env")
+        key = os.environ.get("AGNES_API_KEY")
+        if not key and not simulate_429:
+            raise AgnesError("AGNES_API_KEY not configured in repo-root .env")
+        from openai import OpenAI
+        client = OpenAI(api_key=key or "unused", base_url=BASE_URL, max_retries=0, timeout=60)
+    retries = 0
+    waits = []
+    model_i = 0
+    while True:
+        model = MODELS[model_i]
+        t0 = time.perf_counter()
+        try:
+            if simulate_429:
+                raise AgnesError("simulated HTTP 429 Too Many Requests", status=429)
+            resp = client.chat.completions.create(
+                model=model, temperature=0.2,
+                messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user_prompt}],
+                response_format={"type": "json_object"})
+            latency = int((time.perf_counter() - t0) * 1000)
+            u = resp.usage
+            pt, ct = (u.prompt_tokens, u.completion_tokens) if u else (0, 0)
+            try:
+                out = validate_output(_extract_json(resp.choices[0].message.content or ""))
+            except (json.JSONDecodeError, AgnesError) as e:
+                raise AgnesError(f"invalid Agnes JSON: {e}")
+            usage = {"model": model, "prompt_tokens": pt, "completion_tokens": ct, "latency_ms": latency,
+                     "approx_cost_usd": cost_usd(pt, ct), "retries": retries, "backoff_s": waits}
+            print(f"[agnes] model={model} prompt_tokens={pt} completion_tokens={ct} latency_ms={latency} cost=${usage['approx_cost_usd']}")
+            return {"output": out, "usage": usage}
+        except AgnesError as e:
+            if e.status is None:
+                raise
+            st = e.status
+        except Exception as e:
+            st = _status(e)
+            if st is None:
+                raise AgnesError(f"Agnes request failed: {type(e).__name__}")
+            if st == 404 and model_i + 1 < len(MODELS):  # model unavailable -> fallback
+                model_i += 1
+                continue
+        if st == 429 or (st is not None and st >= 500):
+            if retries >= len(BACKOFF):
+                raise AgnesError(f"Agnes unavailable after {retries} retries (HTTP {st}); baseline retained", status=st)
+            wait = BACKOFF[retries]
+            waits.append(wait)
+            print(f"[agnes] HTTP {st}; retry {retries + 1}/3 in {wait}s")
+            sleep(wait)
+            retries += 1
+            continue
+        raise AgnesError(f"Agnes HTTP {st}", status=st)

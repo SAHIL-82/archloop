@@ -9,3 +9,11 @@
 8. Filter rule: `valid != 0 && reading > threshold`; sum is int64; max is INT32_MIN if none pass
 9. Agnes may ONLY edit `engine/include/candidate_kernel.hpp` (entry points: `run_candidate_oneshot`, `run_candidate_soa`)
 10. Baseline (1M, median): AoS 1.53 ms, one-shot 0.67 ms (2.27x), kernel-only 0.24 ms (6.45x)
+
+# HANDOFF: /backend (FastAPI orchestrator)
+1. Setup (once): `python3 -m venv backend/.venv && backend/.venv/bin/pip install -r backend/requirements.txt`
+2. Secrets: `AGNES_API_KEY` in repo-root `.env` (gitignored; never print/commit)
+3. Run server (from repo root): `cd backend && .venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 --reload`
+4. Tests (from repo root): `cd backend && .venv/bin/pytest -q` (includes 1 live Agnes call; skipped if no key)
+5. Endpoints: GET /api/system, POST /api/baseline, POST /api/optimize, POST /api/execute, GET /api/history
+6. Run history: `benchmarks/history.json`; CORS allows http://localhost:5173

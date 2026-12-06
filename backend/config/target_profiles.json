@@ -1,0 +1,38 @@
+{
+  "targets": {
+    "apple_silicon": {
+      "id": "apple_silicon", "label": "Apple Silicon M-Series", "class": "Laptop/PC",
+      "arch": "arm64", "simd": "NEON 128-bit", "simd_bits": 128, "cache_line_bytes": 128,
+      "flags": ["-O3", "-march=native"], "emit_asm": false,
+      "host_match": {"os": ["Darwin"], "arch": "arm64"}
+    },
+    "intel_x86": {
+      "id": "intel_x86", "label": "Intel/AMD x86-64", "class": "Laptop/PC",
+      "arch": "x86_64", "simd": "AVX2 256-bit", "simd_bits": 256, "cache_line_bytes": 64,
+      "flags": ["-O3", "-arch", "x86_64", "-mavx2", "-S"], "emit_asm": true,
+      "host_match": {"os": ["Darwin", "Linux", "Windows"], "arch": "x86_64"}
+    },
+    "snapdragon_arm": {
+      "id": "snapdragon_arm", "label": "Snapdragon X ARM64", "class": "Laptop/PC",
+      "arch": "arm64", "simd": "NEON 128-bit", "simd_bits": 128, "cache_line_bytes": 64,
+      "flags": ["-O3", "-march=armv8.2-a+simd", "-S"], "emit_asm": true,
+      "host_match": {"os": ["Linux", "Windows"], "arch": "arm64"}
+    },
+    "mobile_arm64": {
+      "id": "mobile_arm64", "label": "Mobile ARM64 (Android/iOS)", "class": "Mobile",
+      "arch": "arm64", "simd": "NEON 128-bit", "simd_bits": 128, "cache_line_bytes": 64,
+      "flags": ["-O3", "-march=armv8.2-a+simd", "-S"], "emit_asm": true,
+      "constraints": "strict low-memory",
+      "host_match": null
+    }
+  },
+  "purposes": {
+    "max_throughput": {"id": "max_throughput", "label": "Maximum throughput",
+      "guidance": "Maximize records/sec: SoA layout, branchless masks, wide SIMD, multiple accumulators, aligned loads."},
+    "low_memory_nocopy": {"id": "low_memory_nocopy", "label": "Low memory / no-copy",
+      "guidance": "Do not allocate O(n) auxiliary buffers. Process the AoS input in place or in small fixed-size blocks (<= 64 KiB stack)."},
+    "power_single_core": {"id": "power_single_core", "label": "Power-efficient single core",
+      "guidance": "Single thread only, no threads/OpenMP, minimize memory traffic and instruction count; avoid wasted speculative work."}
+  },
+  "workloads": ["telemetry_1m", "telemetry_3m", "telemetry_5m", "negative_control"]
+}
