@@ -116,18 +116,13 @@ def _code_check(code: str):
     return None
 
 
-def _slower(new, prior):
-    """Return a message if the new candidate is not faster than baseline AoS or the installed candidate (one-shot median)."""
+def _slower(new):
+    """Mode 1 speed gate: candidate one-shot median must beat the AoS baseline median. Returns a message if not."""
     if not new or not new.get("ok"):
         return "benchmark failed"
     m = new["median_ms"]
     if m["BM_Candidate_OneShot"] >= m["BM_Baseline_AoS"]:
         return f"one-shot {m['BM_Candidate_OneShot']} ms is not faster than baseline AoS {m['BM_Baseline_AoS']} ms."
-    if prior and prior.get("ok"):
-        p = prior["median_ms"]
-        if m["BM_Candidate_OneShot"] >= p["BM_Candidate_OneShot"] or m["BM_Candidate_KernelOnly"] >= p["BM_Candidate_KernelOnly"]:
-            return (f"one-shot {m['BM_Candidate_OneShot']} ms / kernel-only {m['BM_Candidate_KernelOnly']} ms vs current "
-                    f"{p['BM_Candidate_OneShot']} / {p['BM_Candidate_KernelOnly']} ms.")
     return None
 
 
@@ -176,11 +171,6 @@ def _optimize(profile, purp, workload, constraint, simulate_429):
         base_rem = cr.check_remarks("baseline", bflags, emit_asm=(mode == 2 and profile["emit_asm"]))
         run["baseline_remarks"] = base_rem["remarks"]
         source, errors = backup, ""
-        prior = None
-        if mode == 1:  # speed gate reference: the currently installed candidate
-            if cr.native_build()["ok"]:
-                prior = cr.run_bench(DATASETS / f"{workload}.bin")
-            run["prior_benchmark"] = prior
         for attempt in range(1, MAX_ATTEMPTS + 1):
             att = {"attempt": attempt, "stage": "agnes"}
             run["attempts"].append(att)
@@ -229,7 +219,7 @@ def _optimize(profile, purp, workload, constraint, simulate_429):
             if mode == 1:
                 att["stage"] = "bench"
                 att["benchmark"] = cr.run_bench(DATASETS / f"{workload}.bin")
-                slow = _slower(att["benchmark"], prior)
+                slow = _slower(att["benchmark"])
                 if slow:
                     att.update(status="verified_but_slower", error=slow)
                     errors = "VERIFIED BUT NOT FASTER: " + slow + " Try a different, simpler strategy that reduces work per element."

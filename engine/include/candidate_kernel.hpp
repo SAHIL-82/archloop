@@ -1,5 +1,6 @@
 #pragma once
 // Agnes AI may ONLY modify this file.
+// Default: naive baseline-equivalent stub (same logic as baseline_kernel.hpp). Agnes optimizes from here.
 #include <algorithm>
 #include <climits>
 #include <cstddef>
@@ -23,27 +24,27 @@ inline SoAData to_soa(const TelemetryRecord* data, std::size_t n) {
     return s;
 }
 
-// Branchless SoA kernel; 64-bit accumulators.
 inline AggregateResult run_candidate_soa(const SoAData& s, std::size_t n, std::int32_t threshold) {
-    const std::int32_t* __restrict r = s.reading.data();
-    const std::int32_t* __restrict v = s.valid.data();
-    std::int64_t count = 0, sum = 0;
-    std::int32_t mx = INT32_MIN;
+    AggregateResult r;
     for (std::size_t i = 0; i < n; ++i) {
-        const std::int32_t m = -(v[i] & (r[i] > threshold));  // all-ones if pass
-        count += (m & 1);
-        sum += (std::int64_t)(r[i] & m);
-        mx = std::max(mx, (r[i] & m) | (INT32_MIN & ~m));
+        if (s.valid[i] != 0 && s.reading[i] > threshold) {
+            ++r.valid_count;
+            r.sum_readings += s.reading[i];
+            if (s.reading[i] > r.max_reading) r.max_reading = s.reading[i];
+        }
     }
-    AggregateResult out;
-    out.valid_count = (std::uint64_t)count;
-    out.sum_readings = sum;
-    out.max_reading = mx;
-    return out;
+    return r;
 }
 
 inline AggregateResult run_candidate_oneshot(const TelemetryRecord* data, std::size_t n,
                                              std::int32_t threshold) {
-    SoAData s = to_soa(data, n);
-    return run_candidate_soa(s, n, threshold);
+    AggregateResult r;
+    for (std::size_t i = 0; i < n; ++i) {
+        if (data[i].valid != 0u && data[i].reading > threshold) {
+            ++r.valid_count;
+            r.sum_readings += data[i].reading;
+            if (data[i].reading > r.max_reading) r.max_reading = data[i].reading;
+        }
+    }
+    return r;
 }

@@ -17,3 +17,8 @@
 4. Tests (from repo root): `cd backend && .venv/bin/pytest -q` (includes 1 live Agnes call; skipped if no key)
 5. Endpoints: GET /api/system, POST /api/baseline, POST /api/optimize, POST /api/execute, GET /api/history
 6. Run history: `benchmarks/history.json`; CORS allows http://localhost:5173
+
+# HANDOFF: demo defaults
+- `engine/include/candidate_kernel.hpp` is committed as a naive baseline-equivalent stub; Agnes optimizes from scratch. Reset anytime: `cp backend/config/candidate_stub.hpp engine/include/candidate_kernel.hpp`
+- Mode 1 speed gate: candidate one-shot median must be < AoS baseline median (no comparison to any prior candidate).
+- `benchmarks/history.json` is runtime state (gitignored).
