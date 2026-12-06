@@ -89,8 +89,8 @@ export default function App() {
       try {
         const r = await api.customCpp({ target_id: cfg.target_id, purpose: cfg.purpose, code: cfg.customCode, user_constraint: constraint.trim() || undefined })
         setCustom(r)
-        if (r.outcome !== 'vectorized_static_verified') {
-          pushBanner({ title: `Run ended: ${r.outcome}`, message: 'No verified vectorized rewrite; original snippet retained.', raw: r.error }, 'warn')
+        if (r.outcome !== 'static_vectorized_unverified') {
+          pushBanner({ title: `Run ended: ${r.outcome}`, message: 'No acceptable vectorized rewrite; original snippet retained.', raw: r.error }, 'warn')
         }
       } catch (e) {
         pushBanner(bannerFromError('Custom C++ analysis failed', toApiError(e, 'POST /api/custom_cpp')))
@@ -189,9 +189,15 @@ export default function App() {
         <Stepper steps={steps} elapsed={elapsed} />
         {hasRun && isCustom && custom && (
           <>
-            <div className="rounded-lg border border-pass/40 bg-pass/10 px-4 py-3 text-sm font-semibold text-pass">{custom.badge}</div>
+            <div className="rounded-lg border border-warn/50 bg-warn/10 px-4 py-3 text-sm font-semibold text-warn">⚠ {custom.badge}</div>
+            {custom.semantic_drift_warning.length > 0 && (
+              <div role="alert" className="rounded-lg border border-warn bg-warn/15 px-4 py-3 text-sm text-warn">
+                <strong>semantic_drift_warning:</strong> Agnes&apos;s rewrite may not preserve behavior. Do not trust the code below without review.
+                <ul className="mt-1 list-disc pl-5 text-xs">{custom.semantic_drift_warning.map((w, i) => <li key={i}>{w}</li>)}</ul>
+              </div>
+            )}
             <CodeDiff title="Before vs After (C++ snippet)" baseline={custom.before_code} candidate={custom.after_code ?? custom.before_code}
-              baselineLabel="your snippet (original)" candidateLabel={custom.after_code ? `Agnes rewrite${custom.outcome === 'vectorized_static_verified' ? ' (vectorized)' : ' (NOT verified)'}` : 'no rewrite'} />
+              baselineLabel="your snippet (original)" candidateLabel={custom.after_code ? `Agnes rewrite${custom.outcome === 'static_vectorized_unverified' ? ' (vectorized, not runtime-tested)' : ' (REJECTED)'}` : 'no rewrite'} />
             <div className="grid gap-4 lg:grid-cols-2">
               <AgnesPanel agnes={custom.agnes} />
               <RemarksPanel before={custom.before_remarks} after={custom.after_code ? custom.after_remarks : null} />

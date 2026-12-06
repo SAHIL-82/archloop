@@ -33,6 +33,7 @@ export interface CustomCppResp {
   run_id: string
   badge: string
   execution_disabled: boolean
+  semantic_drift_warning: string[]
   outcome: string
   before_code: string
   after_code: string | null

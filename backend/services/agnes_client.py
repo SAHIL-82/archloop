@@ -163,5 +163,11 @@ CUSTOM_CPP_SYSTEM_PROMPT = (
     "exact semantics (same function names/signatures, same results). HARD RULES: portable standard C++17 only; NEVER use SIMD "
     "intrinsics, vendor headers, inline asm, OpenMP, threads, file/system/process APIs; only #include <cstdint>, <cstddef>, <cmath>, <algorithm>, <numeric>, <vector>, <array>. "
     "Techniques: __restrict pointers, countable loops, independent accumulators, branchless selects, hoisting loop-invariant work. "
+    "STRICT SEMANTIC PRESERVATION: the rewrite must compute EXACTLY the same results for ALL inputs. NEVER drop or ignore parameters, early exits, conditions, or side effects, and never change output behavior or integer widths/overflow behavior. "
+    "OUTPUT FORMAT: return the COMPLETE file: keep every original #include, struct/type definition and the original function signature(s) EXACTLY (same names, parameter types and order); exactly ONE definition per function, no overloads, no helper wrappers; "
+    "write NO explanatory or deliberating comments in the code. "
+    "TECHNIQUE for branchy conditional reductions: compute the condition with bitwise & of comparisons (not &&), widen to the accumulator type BEFORE masking "
+    "(e.g. `const int64_t m = (s[i].valid != 0) & (s[i].value > threshold); total += m ? (int64_t)s[i].value : 0; hits += m;`) so overflow/results are bit-identical. "
+    "If vectorization is impossible without changing behavior, return is_vectorizable=false and candidate_code=\"\" instead. Do not write comments describing behavior changes. "
     "If compiler errors or missed-vectorization remarks are provided, fix exactly those. "
 ) + OUTPUT_STYLE

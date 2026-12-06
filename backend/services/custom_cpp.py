@@ -12,19 +12,24 @@ from .orchestrator import InvalidInput, MAX_ATTEMPTS, _invalid, mode_for, resolv
 from .hw_probe import probe
 
 MAX_BYTES = 8 * 1024
-BADGE = "Custom C++ Static Mode — Verified by Clang Remarks (Local Execution Disabled for Safety)"
+BADGE = "Static Vectorization Only — Correctness Not Runtime-Tested (Execution Disabled for Safety)"
 ALLOWED_HEADERS = {"cstdint", "cstddef", "cmath", "algorithm", "numeric", "vector", "array", "cstring", "limits", "type_traits"}
 
 SAMPLE = """#include <cstddef>
 #include <cstdint>
 
-// Sum of int32 samples up to the first value above `limit` (early exit blocks vectorization as written).
-int64_t sum_until(const int32_t* in, std::size_t n, int32_t limit) {
-    int64_t total = 0;
+struct Sample { int32_t value; int32_t valid; };
+
+// Sum and count of valid samples above a threshold (branchy AoS conditional reduction).
+int64_t sum_above(const Sample* s, std::size_t n, int32_t threshold, int64_t* count) {
+    int64_t total = 0, hits = 0;
     for (std::size_t i = 0; i < n; ++i) {
-        if (in[i] > limit) break;
-        total += in[i];
+        if (s[i].valid != 0 && s[i].value > threshold) {
+            total += s[i].value;
+            hits += 1;
+        }
     }
+    *count = hits;
     return total;
 }
 """
@@ -68,13 +73,32 @@ def compile_to_asm(code: str, flags: list[str]) -> dict:
     with tempfile.TemporaryDirectory(prefix="archloop_custom_") as td:
         src, out = Path(td) / "snippet.cpp", Path(td) / "out.s"
         src.write_text(code)
-        cmd = ["clang++", "-std=c++17", *flags, "-S", *cr.REMARK_FLAGS, "-x", "c++", str(src), "-o", str(out)]
+        cmd = ["clang++", "-std=c++17", *flags, "-S", "-Wunused-parameter", *cr.REMARK_FLAGS, "-x", "c++", str(src), "-o", str(out)]
         rc, _, err = cr._run(cmd, cwd=td, timeout=cr.TIMEOUT_S)
         remarks = cr.parse_remarks(err)
         errors = "\n".join(l for l in err.splitlines() if "error" in l or "timeout" in l)[:4000]
         return {"ok": rc == 0, "flags": flags, "remarks": remarks,
                 "vectorized": any(r["kind"] == "vectorized" for r in remarks),
+                "unused_params": sorted(set(re.findall(r"unused parameter '(\w+)'", err))),
                 "compile_errors": errors if rc != 0 else "", "asm_lines": len(out.read_text().splitlines()) if rc == 0 and out.exists() else 0}
+
+
+_DRIFT_TEXT = re.compile(
+    r"(semantic(s)?\s+(change|difference|drift|differ)|chang\w*\s+(the\s+)?(semantic|behaviou?r|result|output)|alter\w*\s+(the\s+)?(semantic|behaviou?r|result|output)"
+    r"|no longer (honou?r|use|check|stop|exit|respect)|not (semantically )?(equivalent|identical)|differ\w* from the original"
+    r"|(drop|remov|ignor|eliminat)\w*\s+(the\s+)?(early[- ]exit|break|condition|parameter|argument|limit|threshold)|early[- ]exit\s+(is\s+)?(removed|dropped|eliminated))", re.I)
+
+
+def semantic_drift(original: dict, new: dict, new_code: str, agnes: dict) -> list[str]:
+    """Reasons the rewrite may not preserve semantics (empty list = none detected). Heuristic, not a proof."""
+    reasons = [f"parameter '{p}' is unused in the rewrite but used in the original"
+               for p in new["unused_params"] if p not in original["unused_params"]]
+    prose = " ".join([agnes.get("diagnosis", ""), agnes.get("strategy", "")] + list(agnes.get("assumptions", [])) + list(agnes.get("limitations", []))
+                     + re.findall(r"//[^\n]*|/\*.*?\*/", new_code, re.S))
+    m = _DRIFT_TEXT.search(prose)
+    if m:
+        reasons.append(f"Agnes text/comments indicate a semantic change: '{m.group(0)}'")
+    return reasons
 
 
 def _fmt(remarks):
@@ -107,7 +131,7 @@ def analyze(target_id, purpose, code, user_constraint=None) -> dict:
     flags = target_flags(profile)
     res = {"run_id": run_id, "workload": "custom_cpp_static", "target_id": target_id, "purpose": purpose, "badge": BADGE,
            "execution_disabled": True, "mode": mode_for(profile, probe()), "flags": flags + ["-S"],
-           "before_code": code, "after_code": None, "before_remarks": [], "after_remarks": [], "attempts": [], "agnes": None}
+           "before_code": code, "after_code": None, "semantic_drift_warning": [], "before_remarks": [], "after_remarks": [], "attempts": [], "agnes": None}
 
     def fail(stage, ecode, summary, raw="", attempt=None, usage=None):
         fl.log_failure(stage, ecode, summary, raw, attempt_number=attempt, **ctx,
@@ -161,8 +185,16 @@ def analyze(target_id, purpose, code, user_constraint=None) -> dict:
             fail("candidate_compile", "not_vectorized", "Agnes rewrite compiled but no loop was vectorized", _fmt(after["remarks"]), attempt, use)
             errors, source = "NOT VECTORIZED. Clang remarks:\n" + _fmt(after["remarks"]), new
             continue
+        drift = semantic_drift(before, after, new, out)
+        if drift:
+            att.update(status="semantic_drift", error="; ".join(drift))
+            res["semantic_drift_warning"] = sorted(set(res.get("semantic_drift_warning", []) + drift))
+            fail("candidate_compile", "semantic_drift_warning", "possible semantic drift in Agnes rewrite", "; ".join(drift), attempt, use)
+            errors, source = ("SEMANTIC DRIFT DETECTED: " + "; ".join(drift) + ". Preserve behavior EXACTLY (same parameters, conditions, early exits, outputs). "
+                              "If that is impossible, return is_vectorizable=false."), new
+            continue
         att["status"] = "vectorized"
-        res.update(outcome="vectorized_static_verified", final_attempt=attempt)
+        res.update(outcome="static_vectorized_unverified", final_attempt=attempt)
         return res
     res.update(outcome="failed_all_attempts", error=errors)
     return res

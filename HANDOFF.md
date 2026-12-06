@@ -44,6 +44,8 @@
 - `POST /api/custom_cpp {target_id, purpose, code, user_constraint?}` (backend/services/custom_cpp.py). Not a `/api/optimize` workload.
 - Validation (-> 400 + `input_validation` log): <= 8 KB; blocks system/popen/fork/exec*/asm/filesystem/fstream/cstdlib, #pragma/#embed, quoted or non-allowlisted #includes (allowlist: cstdint cstddef cmath algorithm numeric vector array cstring limits type_traits). Agnes output is re-validated the same way.
 - Compiles ONLY via `clang++ -std=c++17 <target flags> -S -Rpass*=loop-vectorize` (15s timeout, temp dir). Never linked, never executed.
-- Up to 3 Agnes attempts; retries on compile error or no vectorized loop. Returns before/after code + remarks, `badge`, `execution_disabled: true`.
+- Up to 3 Agnes attempts; retries on compile error or no vectorized loop. Returns before/after code + remarks, `badge` ("Static Vectorization Only — Correctness Not Runtime-Tested"), `execution_disabled: true`, `semantic_drift_warning[]`. Success outcome is `static_vectorized_unverified` (never called "verified": nothing is executed).
+- Semantic-drift guard (heuristic, not a proof): rewrite compiled with `-Wunused-parameter`; a parameter used originally but unused in the rewrite, or Agnes text/comments admitting a behavior change, rejects the attempt (`candidate_compile`/`semantic_drift_warning` logged) and shows an amber banner. Prompt forbids any semantic change (return is_vectorizable=false instead).
+- Default sample: branchy AoS conditional reduction (`sum_above`); Clang reports missed (cost model) as written, vectorizes when rewritten branchlessly.
 - UI: Approve & Run Full Dataset is permanently disabled in this mode (tooltip: arbitrary C++ execution needs OS/microVM sandboxing).
 - Not a security sandbox: the validator is a blocklist and clang parses untrusted input; treat as best-effort until run in a container/microVM.

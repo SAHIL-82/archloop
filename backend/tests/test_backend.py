@@ -300,8 +300,8 @@ def fake_custom(monkeypatch, codes):
 def test_custom_success_after_retry(monkeypatch):
     fake_custom(monkeypatch, ["this is not c++", VEC])
     r = client.post("/api/custom_cpp", json={**CREQ, "code": cc.SAMPLE}).json()
-    assert r["outcome"] == "vectorized_static_verified" and r["final_attempt"] == 2 and r["execution_disabled"]
-    assert "Local Execution Disabled" in r["badge"] and r["before_code"] == cc.SAMPLE and r["after_code"] == VEC
+    assert r["outcome"] == "static_vectorized_unverified" and r["final_attempt"] == 2 and r["execution_disabled"]
+    assert "Not Runtime-Tested" in r["badge"] and "Verified" not in r["badge"] and r["before_code"] == cc.SAMPLE and r["after_code"] == VEC
     assert r["after_remarks"] and [a["status"] for a in r["attempts"]] == ["compile_error", "vectorized"]
     assert recs()[0]["stage"] == "candidate_compile"
 
@@ -316,3 +316,29 @@ def test_custom_rejects_unsafe_agnes_code(monkeypatch):
     fake_custom(monkeypatch, ['#include <cstdlib>\nint f(){return 0;}'] * 3)
     r = client.post("/api/custom_cpp", json={**CREQ, "code": cc.SAMPLE}).json()
     assert r["outcome"] == "failed_all_attempts" and recs()[0]["error_code"] == "unsafe_agnes_code"
+
+
+def test_custom_sample_misses_then_branchless_vectorizes():
+    flags = cc.target_flags(orch.load_profiles()["targets"]["apple_silicon"])
+    b = cc.compile_to_asm(cc.SAMPLE, flags)
+    assert b["ok"] and not b["vectorized"] and any(r["kind"] == "missed" for r in b["remarks"])
+    good = cc.SAMPLE.replace("if (s[i].valid != 0 && s[i].value > threshold) {\n            total += s[i].value;\n            hits += 1;\n        }",
+                             "const int64_t m = (s[i].valid != 0) & (s[i].value > threshold);\n        total += m ? (int64_t)s[i].value : 0;\n        hits += m;")
+    assert good != cc.SAMPLE and cc.compile_to_asm(good, flags)["vectorized"]
+
+
+def test_custom_semantic_drift_detected(monkeypatch):
+    drop = ("#include <cstddef>\n#include <cstdint>\nstruct Sample { int32_t value; int32_t valid; };\n"
+            "int64_t sum_above(const Sample* s, std::size_t n, int32_t threshold, int64_t* count)"
+            "{int64_t t=0; for(std::size_t i=0;i<n;++i) t+=s[i].value; *count=(int64_t)n; return t;}\n")
+    fake_custom(monkeypatch, [drop] * 3)
+    r = client.post("/api/custom_cpp", json={**CREQ, "code": cc.SAMPLE}).json()
+    assert r["outcome"] == "failed_all_attempts" and any("threshold" in x for x in r["semantic_drift_warning"])
+    assert recs()[0]["error_code"] == "semantic_drift_warning"
+
+
+def test_custom_drift_from_text():
+    flags = ["-O3"]
+    ok = cc.compile_to_asm(VEC, flags)
+    assert cc.semantic_drift(ok, ok, VEC, {"strategy": "Remove the early exit to vectorize."})
+    assert not cc.semantic_drift(ok, ok, VEC, {"strategy": "Branchless mask select."})
