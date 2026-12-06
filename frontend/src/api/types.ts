@@ -29,7 +29,17 @@ export interface SystemInfo {
   custom_cpp_sample: string
   custom_cpp_max_bytes: number
 }
+export interface AsmCounts { instructions: number; conditional_branches: number; simd_ops: number }
+export interface AsmMetrics {
+  elements_per_iteration: number
+  function: AsmCounts
+  hot_loop: AsmCounts | null
+  mca: { total_cycles: number; ipc: number; block_rthroughput: number; iterations: number; cpu: string } | null
+}
 export interface CustomCppResp {
+  before_asm_metrics: AsmMetrics | null
+  after_asm_metrics: AsmMetrics | null
+  asm_evidence_note: string
   run_id: string
   badge: string
   execution_disabled: boolean

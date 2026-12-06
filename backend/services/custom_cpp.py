@@ -5,6 +5,7 @@ import tempfile
 import uuid
 from pathlib import Path
 
+from . import asm_metrics as am
 from . import clang_runner as cr
 from . import failure_logger as fl
 from .agnes_client import CUSTOM_CPP_SYSTEM_PROMPT, AgnesError, call_agnes
@@ -12,6 +13,9 @@ from .orchestrator import InvalidInput, MAX_ATTEMPTS, _invalid, mode_for, resolv
 from .hw_probe import probe
 
 MAX_BYTES = 8 * 1024
+ASM_NOTE = ("Static assembly metrics are estimates that assume L1 cache hits and an idealized pipeline; they do not replace "
+            "Mode 1 runtime benchmarks. Scalar loops report 1 element/iteration from Clang's remarks even if Clang unrolled them, "
+            "so compare llvm-mca figures per loop iteration, not per element.")
 BADGE = "Static Vectorization Only — Correctness Not Runtime-Tested (Execution Disabled for Safety)"
 ALLOWED_HEADERS = {"cstdint", "cstddef", "cmath", "algorithm", "numeric", "vector", "array", "cstring", "limits", "type_traits"}
 
@@ -80,7 +84,8 @@ def compile_to_asm(code: str, flags: list[str]) -> dict:
         return {"ok": rc == 0, "flags": flags, "remarks": remarks,
                 "vectorized": any(r["kind"] == "vectorized" for r in remarks),
                 "unused_params": sorted(set(re.findall(r"unused parameter '(\w+)'", err))),
-                "compile_errors": errors if rc != 0 else "", "asm_lines": len(out.read_text().splitlines()) if rc == 0 and out.exists() else 0}
+                "compile_errors": errors if rc != 0 else "",
+                "asm": out.read_text() if rc == 0 and out.exists() else ""}  # internal: parsed for metrics, never returned or run
 
 
 _DRIFT_TEXT = re.compile(
@@ -131,7 +136,7 @@ def analyze(target_id, purpose, code, user_constraint=None) -> dict:
     flags = target_flags(profile)
     res = {"run_id": run_id, "workload": "custom_cpp_static", "target_id": target_id, "purpose": purpose, "badge": BADGE,
            "execution_disabled": True, "mode": mode_for(profile, probe()), "flags": flags + ["-S"],
-           "before_code": code, "after_code": None, "semantic_drift_warning": [], "before_remarks": [], "after_remarks": [], "attempts": [], "agnes": None}
+           "before_code": code, "after_code": None, "semantic_drift_warning": [], "before_remarks": [], "after_remarks": [], "before_asm_metrics": None, "after_asm_metrics": None, "asm_evidence_note": ASM_NOTE, "attempts": [], "agnes": None}
 
     def fail(stage, ecode, summary, raw="", attempt=None, usage=None):
         fl.log_failure(stage, ecode, summary, raw, attempt_number=attempt, **ctx,
@@ -140,6 +145,8 @@ def analyze(target_id, purpose, code, user_constraint=None) -> dict:
 
     before = compile_to_asm(code, flags)
     res["before_remarks"] = before["remarks"]
+    if before["ok"]:
+        res["before_asm_metrics"] = am.compute(before["asm"], before["remarks"], target_id)
     if not before["ok"]:
         fail("baseline_compile", "timeout" if "timeout" in before["compile_errors"] else "compile_error",
              "custom snippet failed to compile", before["compile_errors"])
@@ -174,6 +181,7 @@ def analyze(target_id, purpose, code, user_constraint=None) -> dict:
         after = compile_to_asm(new, flags)
         att["remarks"] = after["remarks"]
         res["after_code"], res["after_remarks"] = new, after["remarks"]
+        res["after_asm_metrics"] = am.compute(after["asm"], after["remarks"], target_id) if after["ok"] else None
         if not after["ok"]:
             att.update(status="compile_error", error=after["compile_errors"])
             fail("candidate_compile", "timeout" if "timeout" in after["compile_errors"] else "compile_error",

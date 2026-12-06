@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, toApiError } from './api/client'
 import type { BaselineResp, CustomCppResp, Bench, ExecuteResp, FailuresResp, Run, SystemInfo } from './api/types'
 import { AgnesPanel } from './components/AgnesPanel'
+import { AsmEvidence } from './components/AsmEvidence'
 import { AttemptTrace } from './components/AttemptTrace'
 import { BenchmarkTable } from './components/BenchmarkTable'
 import { CodeDiff } from './components/CodeDiff'
@@ -202,6 +203,7 @@ export default function App() {
               <AgnesPanel agnes={custom.agnes} />
               <RemarksPanel before={custom.before_remarks} after={custom.after_code ? custom.after_remarks : null} />
             </div>
+            <AsmEvidence before={custom.before_asm_metrics} after={custom.after_asm_metrics} note={custom.asm_evidence_note} />
             <DecisionBar approveDisabledReason="Disabled: executing arbitrary user-provided C++ requires OS/microVM sandboxing, which this build does not have. Custom mode is static analysis only (Clang remarks)."
               canApprove={false} canRevise={cfg.constraint.trim().length > 0} canReject={false} busy={busy}
               onApprove={() => {}} onRevise={() => void analyze(cfg.constraint)} onReject={() => {}} />

@@ -286,7 +286,7 @@ def test_custom_sample_and_compile_asm_only():
     assert cc.validate(cc.SAMPLE) is None
     flags = cc.target_flags(orch.load_profiles()["targets"]["apple_silicon"])
     r = cc.compile_to_asm(cc.SAMPLE, flags)
-    assert r["ok"] and r["asm_lines"] > 0 and r["remarks"] and not r["vectorized"]
+    assert r["ok"] and len(r["asm"]) > 0 and r["remarks"] and not r["vectorized"]
     assert cc.compile_to_asm(VEC, flags)["vectorized"]
 
 
@@ -342,3 +342,113 @@ def test_custom_drift_from_text():
     ok = cc.compile_to_asm(VEC, flags)
     assert cc.semantic_drift(ok, ok, VEC, {"strategy": "Remove the early exit to vectorize."})
     assert not cc.semantic_drift(ok, ok, VEC, {"strategy": "Branchless mask select."})
+
+
+# ---------- static assembly evidence ----------
+import stat
+from services import asm_metrics as am
+
+X86 = """\t.text
+_f:
+\txorl\t%eax, %eax
+LBB0_1:                                 ## =>This Inner Loop Header: Depth=1
+\tvpaddd\t(%rdi,%rax,4), %ymm0, %ymm0
+\tvmovdqu\t%ymm0, (%rsi,%rax,4)
+\taddq\t$8, %rax
+\tcmpq\t%rdx, %rax
+\tjne\tLBB0_1
+\tcmpl\t$0, %ecx
+\tje\tLBB0_3
+\tjmp\tLBB0_3
+LBB0_3:
+\tretq
+"""
+ARM_LINUX = """f:
+.LBB0_1:                                // =>This Inner Loop Header: Depth=1
+\tldr\tq0, [x0], #16
+\tadd\tv1.4s, v1.4s, v0.4s
+\tsubs\tx1, x1, #4
+\tb.ne\t.LBB0_1
+\tcbz\tx2, .LBB0_2
+.LBB0_2:
+\tret
+"""
+
+
+def test_asm_metrics_x86_synthetic():
+    m = am.compute(X86, [{"kind": "vectorized", "message": "vectorized loop (vectorization width: 8, interleaved count: 2)"}], "intel_x86", mca_path="")
+    assert m["elements_per_iteration"] == 16
+    assert m["hot_loop"] == {"instructions": 5, "conditional_branches": 1, "simd_ops": 2}
+    assert m["function"]["conditional_branches"] == 2 and m["function"]["simd_ops"] == 2  # jmp is not conditional
+
+
+def test_asm_metrics_arm_linux_syntax_and_immediates():
+    m = am.compute(ARM_LINUX, [], "mobile_arm64", mca_path="")
+    assert m["elements_per_iteration"] == 1
+    assert m["hot_loop"] == {"instructions": 4, "conditional_branches": 1, "simd_ops": 2}  # '#16'/'#4' are immediates, not comments
+    assert m["function"]["conditional_branches"] == 2
+
+
+def test_asm_metrics_real_clang_before_after():
+    flags = cc.target_flags(orch.load_profiles()["targets"]["apple_silicon"])
+    b = am.compute(*(lambda r: (r["asm"], r["remarks"], "apple_silicon"))(cc.compile_to_asm(cc.SAMPLE, flags)), mca_path="")
+    good = cc.SAMPLE.replace("if (s[i].valid != 0 && s[i].value > threshold) {\n            total += s[i].value;\n            hits += 1;\n        }",
+                             "const int64_t m = (s[i].valid != 0) & (s[i].value > threshold);\n        total += m ? (int64_t)s[i].value : 0;\n        hits += m;")
+    a = am.compute(*(lambda r: (r["asm"], r["remarks"], "apple_silicon"))(cc.compile_to_asm(good, flags)), mca_path="")
+    assert b["hot_loop"]["simd_ops"] == 0 and a["hot_loop"]["simd_ops"] > 0
+    assert a["hot_loop"]["conditional_branches"] < b["hot_loop"]["conditional_branches"]
+    assert a["elements_per_iteration"] > b["elements_per_iteration"] == 1
+    assert b["mca"] is None and a["mca"] is None
+
+
+def _fake_mca(tmp_path, body, rc=0):
+    p = tmp_path / "llvm-mca"
+    p.write_text(f"#!/bin/sh\ncat <<'EOF'\n{body}\nEOF\nexit {rc}\n")
+    p.chmod(p.stat().st_mode | stat.S_IEXEC)
+    return str(p)
+
+
+MCA_OUT = """Iterations:        100
+Instructions:      400
+Total Cycles:      104
+Total uOps:        400
+
+Dispatch Width:    6
+uOps Per Cycle:    3.85
+IPC:               3.85
+Block RThroughput: 0.7"""
+
+
+def test_mca_parsed_when_present(tmp_path):
+    loop = am.loop_text(ARM_LINUX)
+    assert "ldr q0" in loop and "//" not in loop
+    r = am.run_mca(loop, "apple_silicon", mca_path=_fake_mca(tmp_path, MCA_OUT))
+    assert r == {"total_cycles": 104.0, "ipc": 3.85, "block_rthroughput": 0.7, "iterations": 100, "cpu": "apple-m1"}
+
+
+def test_mca_omitted_gracefully(tmp_path, monkeypatch):
+    loop = am.loop_text(ARM_LINUX)
+    assert am.run_mca(loop, "apple_silicon", mca_path=str(tmp_path / "nope")) is None
+    assert am.run_mca(loop, "apple_silicon", mca_path=_fake_mca(tmp_path, "error: bad", rc=1)) is None
+    assert am.run_mca(loop, "apple_silicon", mca_path=_fake_mca(tmp_path, "garbage")) is None
+    assert am.run_mca(loop, "snapdragon_arm", mca_path=_fake_mca(tmp_path, MCA_OUT)) is None  # unmapped target
+    monkeypatch.setattr(am, "find_mca", lambda: None)
+    assert am.run_mca(loop, "apple_silicon") is None
+
+
+def test_custom_endpoint_returns_asm_evidence_not_asm(monkeypatch):
+    monkeypatch.setattr(am, "find_mca", lambda: None)
+    fake_custom(monkeypatch, [VEC])
+    r = client.post("/api/custom_cpp", json={**CREQ, "code": cc.SAMPLE}).json()
+    assert r["before_asm_metrics"]["hot_loop"] and r["after_asm_metrics"]["hot_loop"]["simd_ops"] > 0
+    assert r["before_asm_metrics"]["mca"] is None and "Mode 1" in r["asm_evidence_note"]
+    assert "asm" not in r and "asm" not in r["after_asm_metrics"]
+
+
+def test_real_llvm_mca_if_installed():
+    if not am.find_mca():
+        pytest.skip("llvm-mca not installed")
+    flags = cc.target_flags(orch.load_profiles()["targets"]["apple_silicon"])
+    r = cc.compile_to_asm(cc.SAMPLE, flags)
+    m = am.compute(r["asm"], r["remarks"], "apple_silicon")["mca"]
+    assert m and m["total_cycles"] > 0 and m["ipc"] > 0 and m["block_rthroughput"] > 0
