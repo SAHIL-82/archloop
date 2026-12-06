@@ -9,3 +9,4 @@ frontend/dist/
 .DS_Store
 
 benchmarks/history.json
+benchmarks/failures.jsonl

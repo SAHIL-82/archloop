@@ -5,6 +5,7 @@ import time
 
 from dotenv import load_dotenv
 
+from . import failure_logger as fl
 from .paths import ROOT
 
 BASE_URL = "https://apihub.agnes-ai.com/v1"
@@ -73,13 +74,21 @@ def cost_usd(pt: int, ct: int) -> float:
     return round(pt / 1e6 * PRICE_IN + ct / 1e6 * PRICE_OUT, 8)
 
 
-def call_agnes(user_prompt: str, simulate_429: bool = False, sleep=time.sleep, client=None) -> dict:
+def _flog(ctx, code, summary, raw="", tokens=None, cost=None):
+    c = ctx or {}
+    fl.log_failure("agnes_api", code, summary, raw, run_id=c.get("run_id"), workload=c.get("workload"),
+                   target_id=c.get("target_id"), purpose=c.get("purpose"), attempt_number=c.get("attempt_number"),
+                   tokens_used=tokens, approx_cost_usd=cost)
+
+
+def call_agnes(user_prompt: str, simulate_429: bool = False, sleep=time.sleep, client=None, ctx=None) -> dict:
     """Returns {"output": {...}, "usage": {prompt_tokens, completion_tokens, latency_ms, approx_cost_usd, model, retries}}.
     Retries 429/5xx with 1s,2s,4s backoff (max 3 retries). simulate_429 forces 429s on every attempt."""
     if client is None:
         load_dotenv(ROOT / ".env")
         key = os.environ.get("AGNES_API_KEY")
         if not key and not simulate_429:
+            _flog(ctx, "missing_api_key", "AGNES_API_KEY not configured")
             raise AgnesError("AGNES_API_KEY not configured in repo-root .env")
         from openai import OpenAI
         client = OpenAI(api_key=key or "unused", base_url=BASE_URL, max_retries=0, timeout=60)
@@ -102,6 +111,9 @@ def call_agnes(user_prompt: str, simulate_429: bool = False, sleep=time.sleep, c
             try:
                 out = validate_output(_extract_json(resp.choices[0].message.content or ""))
             except (json.JSONDecodeError, AgnesError) as e:
+                raw = (resp.choices[0].message.content or "")
+                _flog(ctx, "empty_response" if not raw.strip() else "malformed_json", f"invalid Agnes JSON: {e}", raw[:4000],
+                      pt + ct, cost_usd(pt, ct))
                 raise AgnesError(f"invalid Agnes JSON: {e}")
             usage = {"model": model, "prompt_tokens": pt, "completion_tokens": ct, "latency_ms": latency,
                      "approx_cost_usd": cost_usd(pt, ct), "retries": retries, "backoff_s": waits}
@@ -114,17 +126,23 @@ def call_agnes(user_prompt: str, simulate_429: bool = False, sleep=time.sleep, c
         except Exception as e:
             st = _status(e)
             if st is None:
+                _flog(ctx, "request_failed", f"Agnes request failed: {type(e).__name__}")
                 raise AgnesError(f"Agnes request failed: {type(e).__name__}")
             if st == 404 and model_i + 1 < len(MODELS):  # model unavailable -> fallback
                 model_i += 1
                 continue
         if st == 429 or (st is not None and st >= 500):
             if retries >= len(BACKOFF):
+                _flog(ctx, f"http_{st}_exhausted", f"Agnes unavailable after {retries} retries (HTTP {st})"
+                      + (" [simulated]" if simulate_429 else ""), json.dumps({"status": st, "backoff_s": waits, "simulated": simulate_429}))
                 raise AgnesError(f"Agnes unavailable after {retries} retries (HTTP {st}); baseline retained", status=st)
             wait = BACKOFF[retries]
             waits.append(wait)
+            _flog(ctx, f"http_{st}_retry", f"HTTP {st}; retry {retries + 1}/3 in {wait}s" + (" [simulated]" if simulate_429 else ""),
+                  json.dumps({"status": st, "model": model, "simulated": simulate_429}))
             print(f"[agnes] HTTP {st}; retry {retries + 1}/3 in {wait}s")
             sleep(wait)
             retries += 1
             continue
+        _flog(ctx, f"http_{st}", f"Agnes HTTP {st}")
         raise AgnesError(f"Agnes HTTP {st}", status=st)

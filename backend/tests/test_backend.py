@@ -91,7 +91,7 @@ def test_simulate_429_backoff_and_graceful_failure():
 
 def test_optimize_simulate_429_retains_baseline(monkeypatch):
     monkeypatch.setattr(agnes_client.time, "sleep", lambda s: None)
-    monkeypatch.setattr(orch, "call_agnes", lambda p, simulate_429=False: agnes_client.call_agnes(p, simulate_429, sleep=lambda s: None))
+    monkeypatch.setattr(orch, "call_agnes", lambda p, simulate_429=False, ctx=None: agnes_client.call_agnes(p, simulate_429, sleep=lambda s: None, ctx=ctx))
     monkeypatch.setattr(orch, "append_history", lambda e: None)
     before = orch.CANDIDATE.read_text()
     r = client.post("/api/optimize", json={"target_id": "apple_silicon", "purpose": "max_throughput",
@@ -131,3 +131,126 @@ def test_speed_gate():
     assert orch._slower(mk(2.0))
     assert orch._slower(None)
     assert orch._code_check("#include <arm_neon.h>") and "forbidden" in orch._code_check("#include <arm_neon.h>")
+
+
+# ---------- failure log ----------
+import json
+from services import failure_logger as fl
+
+STUB = (ROOT / "backend/config/candidate_stub.hpp").read_text()
+USAGE = {"model": "m", "prompt_tokens": 100, "completion_tokens": 50, "latency_ms": 1, "approx_cost_usd": 0.00001, "retries": 0}
+REQ = {"target_id": "apple_silicon", "purpose": "max_throughput", "workload": "telemetry_1m"}
+MAC = {"os": "Darwin", "arch": "arm64", "logical_cores": 8, "physical_cores": 8, "cache_line_bytes": 128, "simd": "NEON 128-bit"}
+FIELDS = {"timestamp_utc", "run_id", "stage", "workload", "target_id", "purpose", "attempt_number", "error_code",
+          "summary", "raw_details", "tokens_used", "approx_cost_usd"}
+
+
+def recs():
+    return fl.read_failures()["failures"]
+
+
+def fake_agnes(monkeypatch, code):
+    out = {"diagnosis": "d", "strategy": "s", "hardware_levers": [], "assumptions": [], "limitations": [],
+           "is_vectorizable": True, "candidate_code": code}
+    monkeypatch.setattr(orch, "call_agnes", lambda p, simulate_429=False, ctx=None: {"output": out, "usage": USAGE})
+    monkeypatch.setattr(orch, "MAX_ATTEMPTS", 1)
+
+
+@pytest.fixture
+def clean_candidate():
+    yield
+    orch.CANDIDATE.write_text(STUB)
+    cr.native_build()
+
+
+def test_log_schema_and_runtime_isolation(tmp_path):
+    r = fl.log_failure("verifier", "x", "sum", "raw", run_id="r1", attempt_number=2, tokens_used=5, approx_cost_usd=0.1)
+    assert set(r) == FIELDS and fl.path() == tmp_path / "failures.jsonl"
+    assert fl.read_failures()["counts_by_stage"] == {"verifier": 1}
+
+
+def test_log_invalid_input_logged():
+    assert client.post("/api/optimize", json={**REQ, "target_id": "bogus"}).status_code == 400
+    assert client.post("/api/optimize", json={"target_id": "apple_silicon"}).status_code == 400  # pydantic path
+    r = recs()
+    assert [x["stage"] for x in r] == ["input_validation"] * 2 and r[1]["target_id"] == "bogus"
+
+
+def test_log_simulate_429(monkeypatch):
+    monkeypatch.setattr(orch, "call_agnes", lambda p, simulate_429=False, ctx=None: agnes_client.call_agnes(p, simulate_429, sleep=lambda s: None, ctx=ctx))
+    client.post("/api/optimize", json={**REQ, "simulate_429": True})
+    codes = [x["error_code"] for x in reversed(recs())]
+    assert codes == ["http_429_retry"] * 3 + ["http_429_exhausted"]
+    assert all(x["stage"] == "agnes_api" and x["run_id"] and x["attempt_number"] == 1 for x in recs())
+
+
+def test_log_intrinsics_rejection(monkeypatch, clean_candidate):
+    fake_agnes(monkeypatch, '#include <arm_neon.h>\n' + STUB)
+    r = client.post("/api/optimize", json=REQ).json()
+    f = recs()[0]
+    assert r["outcome"] == "failed_all_attempts_restored"
+    assert f["stage"] == "intrinsics_gate" and f["tokens_used"] == 150 and f["approx_cost_usd"] == 0.00001
+
+
+def test_log_empty_code(monkeypatch, clean_candidate):
+    fake_agnes(monkeypatch, "   ")
+    client.post("/api/optimize", json=REQ)
+    assert recs()[0]["error_code"] == "empty_candidate_code"
+
+
+def test_log_compile_failure(monkeypatch, clean_candidate):
+    fake_agnes(monkeypatch, STUB + "\nthis is not c++")
+    client.post("/api/optimize", json=REQ)
+    f = recs()[0]
+    assert f["stage"] == "candidate_compile" and "error" in f["raw_details"]
+
+
+def test_log_verifier_failure(monkeypatch, clean_candidate):
+    fake_agnes(monkeypatch, STUB.replace("> threshold", ">= threshold"))
+    client.post("/api/optimize", json=REQ)
+    f = recs()[0]
+    raw = json.loads(f["raw_details"])
+    assert f["stage"] == "verifier" and raw["failing_cases"]
+    assert raw["failing_cases"][0] in f["summary"] and "dataset_threshold0_diff" in raw
+
+
+def test_log_speed_gate(monkeypatch, clean_candidate):
+    fake_agnes(monkeypatch, STUB)  # correct but naive
+    monkeypatch.setattr(orch, "probe", lambda: MAC)
+    bench = {"ok": True, "median_ms": {"BM_Baseline_AoS": 1.5, "BM_Candidate_OneShot": 1.6, "BM_Candidate_KernelOnly": 1.7}}
+    monkeypatch.setattr(cr, "run_bench", lambda *a, **k: bench)
+    client.post("/api/optimize", json=REQ)
+    f = recs()[0]
+    assert f["stage"] == "speed_gate" and "1.6" in f["summary"] and "1.5" in f["raw_details"]
+
+
+def test_log_negative_control():
+    client.post("/api/optimize", json={**REQ, "workload": "negative_control"})
+    f = recs()[0]
+    assert f["stage"] == "negative_control" and f["error_code"] == "non_vectorizable" and f["workload"] == "negative_control"
+
+
+def test_log_execute_invalid_and_failure(monkeypatch):
+    client.post("/api/execute", json={"workload": "nope"})
+    assert recs()[0]["stage"] == "input_validation"
+    monkeypatch.setattr(cr, "run_executor", lambda *a, **k: {"ok": False, "error": "boom"})
+    client.post("/api/execute", json={"workload": "telemetry_1m"})
+    assert {x["error_code"] for x in recs()} >= {"executor_failed"} and recs()[0]["stage"] == "execute"
+
+
+def test_reject_logs_and_restores(clean_candidate):
+    orch.CANDIDATE.write_text(STUB + "\n// tampered\n")
+    r = client.post("/api/reject", json={"run_id": "abc", "reason": "not what I wanted"})
+    assert r.status_code == 200 and r.json()["restored"]
+    assert orch.CANDIDATE.read_text() == STUB
+    f = recs()[0]
+    assert f["stage"] == "human_reject" and f["summary"] == "not what I wanted" and f["run_id"] == "abc"
+
+
+def test_failures_endpoint():
+    fl.log_failure("verifier", "a", "s1")
+    fl.log_failure("speed_gate", "b", "s2")
+    j = client.get("/api/failures").json()
+    assert j["total"] == 2 and j["failures"][0]["summary"] == "s2" and j["counts_by_stage"] == {"verifier": 1, "speed_gate": 1}
+    d = client.get("/api/failures?format=download")
+    assert "attachment" in d.headers["content-disposition"]

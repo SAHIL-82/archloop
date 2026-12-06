@@ -22,3 +22,10 @@
 - `engine/include/candidate_kernel.hpp` is committed as a naive baseline-equivalent stub; Agnes optimizes from scratch. Reset anytime: `cp backend/config/candidate_stub.hpp engine/include/candidate_kernel.hpp`
 - Mode 1 speed gate: candidate one-shot median must be < AoS baseline median (no comparison to any prior candidate).
 - `benchmarks/history.json` is runtime state (gitignored).
+
+# HANDOFF: failure recording
+- Every failure is appended to `benchmarks/failures.jsonl` (gitignored runtime state; pytest uses a temp path via `ARCHLOOP_FAILURES_PATH`).
+- Fields: timestamp_utc, run_id, stage, workload, target_id, purpose, attempt_number, error_code, summary, raw_details, tokens_used, approx_cost_usd.
+- Stages: input_validation | baseline_compile | agnes_api | intrinsics_gate | candidate_compile | verifier | speed_gate | negative_control | execute | human_reject (+ internal_error).
+- `GET /api/failures[?limit=N][&format=download]` -> `{total, counts_by_stage, failures[newest first]}`
+- `POST /api/reject {run_id?, reason?}` -> logs `human_reject`, restores `candidate_kernel.hpp` from `backend/config/candidate_stub.hpp`, rebuilds.

@@ -1,9 +1,10 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from services import failure_logger as fl
 from services import orchestrator as orch
 from services.hw_probe import probe
 from services.paths import CANDIDATE, INCLUDE
@@ -35,13 +36,22 @@ def _bad(e: Exception):
     return JSONResponse(status_code=400, content={"error": str(e)})
 
 
+def _log_400(request, summary, ctx, raw=""):
+    fl.log_failure("input_validation", "invalid_input", summary, f"{request.method} {request.url.path}: {raw or summary}",
+                   run_id=ctx.get("run_id"), workload=ctx.get("workload"), target_id=ctx.get("target_id"), purpose=ctx.get("purpose"))
+
+
 @app.exception_handler(orch.InvalidInput)
-async def _invalid(_, e):
+async def _invalid(request: Request, e):
+    _log_400(request, str(e), getattr(e, "ctx", {}) or {})
     return _bad(e)
 
 
 @app.exception_handler(RequestValidationError)
-async def _validation(_, e):
+async def _validation(request: Request, e):
+    body = e.body if isinstance(e.body, dict) else {}
+    detail = [x["msg"] + ": " + ".".join(map(str, x["loc"])) for x in e.errors()]
+    _log_400(request, "; ".join(detail)[:300], {k: body.get(k) for k in ("workload", "target_id", "purpose")}, "; ".join(detail))
     return JSONResponse(status_code=400, content={"error": "invalid request", "detail": [x["msg"] + ": " + ".".join(map(str, x["loc"])) for x in e.errors()]})
 
 
@@ -74,3 +84,21 @@ def execute(req: ExecuteReq):
 @app.get("/api/history")
 def history():
     return orch.read_history()
+
+
+class RejectReq(BaseModel):
+    run_id: str | None = None
+    reason: str | None = None
+
+
+@app.get("/api/failures")
+def failures(format: str | None = None, limit: int | None = None):
+    data = fl.read_failures(limit)
+    if format == "download":
+        return JSONResponse(content=data, headers={"Content-Disposition": 'attachment; filename="archloop_failures.json"'})
+    return data
+
+
+@app.post("/api/reject")
+def reject(req: RejectReq):
+    return orch.reject(req.run_id, req.reason)
