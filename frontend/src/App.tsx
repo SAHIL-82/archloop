@@ -178,28 +178,31 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-accent focus:px-3 focus:py-2 focus:text-white">Skip to main content</a>
       <Header sys={sys} targetId={cfg.target_id} staticCpp={cfg.workload === 'custom_cpp_static'} failureTotal={failures?.total ?? null} onOpenLog={() => { setLogOpen(true); void loadFailures() }} />
-      <main className="mx-auto max-w-7xl space-y-4 p-6">
+      <main id="main" className="mx-auto max-w-[1400px] space-y-5 px-6 py-6">
+        <div aria-live="polite" className="space-y-3 empty:hidden">
         {banners.map((b) => (
           <ErrorBanner key={b.id} info={b} tone={b.tone} onDismiss={() => setBanners((x) => x.filter((y) => y.id !== b.id))} />
         ))}
+        </div>
         {!sys && banners.length > 0 && (
-          <button className="rounded border border-line px-3 py-1.5 text-sm hover:border-accent" onClick={() => { clearBanners(); void loadSystem(); void loadFailures() }}>Retry connection</button>
+          <button type="button" className="btn btn-secondary" onClick={() => { clearBanners(); void loadSystem(); void loadFailures() }}>Retry Connection</button>
         )}
         <ConfigBar sys={sys} cfg={cfg} setCfg={setCfg} busy={busy} onRun={() => void analyze(cfg.constraint)} />
         <Stepper steps={steps} elapsed={elapsed} />
         {hasRun && isCustom && custom && (
           <>
-            <div className="rounded-lg border border-warn/50 bg-warn/10 px-4 py-3 text-sm font-semibold text-warn">⚠ {custom.badge}</div>
+            <div className="rounded-lg border border-warn/50 bg-warn/10 px-4 py-3 text-sm font-medium text-warn"><span aria-hidden="true">⚠ </span>{custom.badge}</div>
             {custom.semantic_drift_warning.length > 0 && (
               <div role="alert" className="rounded-lg border border-warn bg-warn/15 px-4 py-3 text-sm text-warn">
-                <strong>semantic_drift_warning:</strong> Agnes&apos;s rewrite may not preserve behavior. Do not trust the code below without review.
+                <strong>semantic_drift_warning:</strong> Agnes’s rewrite may not preserve behavior. Do not trust the code below without review.
                 <ul className="mt-1 list-disc pl-5 text-xs">{custom.semantic_drift_warning.map((w, i) => <li key={i}>{w}</li>)}</ul>
               </div>
             )}
             <CodeDiff title="Before vs After (C++ snippet)" baseline={custom.before_code} candidate={custom.after_code ?? custom.before_code}
               baselineLabel="your snippet (original)" candidateLabel={custom.after_code ? `Agnes rewrite${custom.outcome === 'static_vectorized_unverified' ? ' (vectorized, not runtime-tested)' : ' (REJECTED)'}` : 'no rewrite'} />
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-2">
               <AgnesPanel agnes={custom.agnes} />
               <RemarksPanel before={custom.before_remarks} after={custom.after_code ? custom.after_remarks : null} />
             </div>
@@ -216,7 +219,7 @@ export default function App() {
               <CodeDiff baseline={isNeg ? sys.negative_control_source : sys.baseline_source} baselineLabel={isNeg ? 'negative_control.hpp (read-only)' : undefined} candidate={candidateText}
                 candidateLabel={run?.candidate_code ? 'candidate_kernel.hpp (Agnes proposal)' : 'candidate_kernel.hpp (installed)'} />
             )}
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-2">
               <AgnesPanel agnes={lastAgnes} />
               <RemarksPanel before={run?.baseline_remarks ?? baseline?.remarks.remarks ?? null} after={lastCandRemarks} />
             </div>

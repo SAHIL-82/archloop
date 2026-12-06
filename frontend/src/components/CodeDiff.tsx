@@ -33,7 +33,7 @@ function buildRows(a: string, b: string): Row[] {
   return rows
 }
 
-const cell = 'whitespace-pre px-2 py-px'
+const cell = 'whitespace-pre-wrap break-all px-2 py-px align-top'
 export function CodeDiff({ baseline, candidate, candidateLabel, baselineLabel = 'baseline_kernel.hpp (read-only)', title = 'Baseline vs Candidate' }: {
   baseline: string; candidate: string; candidateLabel: string; baselineLabel?: string; title?: string
 }) {
@@ -41,19 +41,19 @@ export function CodeDiff({ baseline, candidate, candidateLabel, baselineLabel = 
   const same = baseline === candidate
   return (
     <Card title={title} right={same ? <span className="text-xs text-warn">candidate identical to original source</span> : undefined}>
-      <div className="grid grid-cols-2 border-b border-line pb-1 text-xs text-slate-400">
-        <span>{baselineLabel}</span><span>{candidateLabel}</span>
+      <div className="grid grid-cols-2 gap-4 border-b border-line pb-2 font-mono text-xs text-body">
+        <span className="min-w-0 truncate" title={baselineLabel}>{baselineLabel}</span><span className="min-w-0 truncate" title={candidateLabel}>{candidateLabel}</span>
       </div>
-      <div className="max-h-[28rem] overflow-auto font-mono text-xs leading-5">
+      <div className="scroll-contain mt-2 max-h-[28rem] overflow-auto rounded-md bg-bg font-mono text-xs leading-5" tabIndex={0} role="region" aria-label="Code diff">
         <table className="w-full table-fixed border-collapse">
           <colgroup><col className="w-9" /><col /><col className="w-9" /><col /></colgroup>
           <tbody>
             {rows.map((r, i) => (
               <tr key={i}>
-                <td className="select-none px-1 text-right text-slate-600">{r.ln}</td>
+                <td className="select-none px-1 text-right align-top text-mute" aria-hidden="true">{r.ln}</td>
                 <td className={`${cell} ${r.kind === 'del' || r.kind === 'chg' ? 'bg-accent/15' : ''}`}>{r.l ?? ''}</td>
-                <td className="select-none px-1 text-right text-slate-600">{r.rn}</td>
-                <td className={`${cell} ${r.kind === 'add' || r.kind === 'chg' ? 'bg-pass/10' : ''}`}>{r.r ?? ''}</td>
+                <td className="select-none px-1 text-right align-top text-mute" aria-hidden="true">{r.rn}</td>
+                <td className={`${cell} ${r.kind === 'add' || r.kind === 'chg' ? 'bg-white/[0.07]' : ''}`}>{r.r ?? ''}</td>
               </tr>
             ))}
           </tbody>

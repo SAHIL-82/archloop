@@ -10,3 +10,6 @@ frontend/dist/
 
 benchmarks/history.json
 benchmarks/failures.jsonl
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
+.playwright/

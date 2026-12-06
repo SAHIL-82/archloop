@@ -36,6 +36,8 @@
 1. Install (once): `cd frontend && npm install`
 2. Dev server (must be http://localhost:5173; backend CORS allows only that origin): `cd frontend && npm run dev`
 3. Build / type-check: `cd frontend && npm run build`
+   - Design: `frontend/DESIGN.md` (ink-polarity dark theme, Geist/Geist Mono via @fontsource-variable, shared `.btn`/`.field`/`.eyebrow`/`.surface` classes in `src/index.css`). Crimson `#ED2024` = primary accent; emerald `#10B981` ONLY for verified-pass states (verified speedup, verifier score, exact-match badge, validated trust badge).
+   - Browser checks: `playwright-cli` at 1280x720 / 1440x900; `.playwright*/` is gitignored. Invalid Input Test logs an expected HTTP 400 console line.
 4. Lint: `cd frontend && npm run lint`
 5. Backend must be running at http://127.0.0.1:8000 (see /backend handoff); API base is set in `frontend/src/api/client.ts`
 6. Workload "Invalid Input Test" intentionally sends an invalid workload to exercise the 400 + `input_validation` failure path

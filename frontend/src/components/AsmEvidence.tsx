@@ -26,21 +26,21 @@ export function AsmEvidence({ before, after, note }: { before: AsmMetrics | null
     <Card title="Static Assembly Evidence (Estimated — Not Runtime Measured)">
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-left text-xs uppercase tracking-wider text-slate-400">
-            <th className="pb-1 font-medium">Metric</th><th className="pb-1 text-right font-medium">Before</th><th className="pb-1 text-right font-medium">After</th>
+          <tr className="eyebrow text-left">
+            <th scope="col" className="pb-2 font-normal">Metric</th><th scope="col" className="pb-2 text-right font-normal">Before</th><th scope="col" className="pb-2 text-right font-normal">After</th>
           </tr>
         </thead>
         <tbody className="font-mono tabular-nums">
           {rows(before, after).map((r) => (
             <tr key={r.label} className="border-t border-line">
-              <td className="py-1.5 font-sans text-slate-300">{r.label}</td>
-              <td className="py-1.5 text-right text-slate-200">{r.before}</td>
-              <td className="py-1.5 text-right text-slate-200">{r.after}</td>
+              <td className="py-2 font-sans text-ink">{r.label}</td>
+              <td className="py-2 text-right text-ink">{r.before}</td>
+              <td className="py-2 text-right text-ink">{r.after}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {!before?.mca && !after?.mca && <p className="mt-2 text-xs text-slate-500">llvm-mca not available for this target/host — simulated cycles omitted.</p>}
+      {!before?.mca && !after?.mca && <p className="mt-2 text-xs text-mute">llvm-mca not available for this target/host — simulated cycles omitted.</p>}
       <p className="mt-2 text-xs text-warn">{note}</p>
     </Card>
   )

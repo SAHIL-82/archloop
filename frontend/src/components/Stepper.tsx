@@ -57,26 +57,26 @@ export function computeCustomSteps(phase: Phase, custom: CustomCppResp | null): 
 }
 
 const STYLE: Record<StepState, string> = {
-  pending: 'border-line text-slate-500',
-  active: 'border-warn text-warn',
-  done: 'border-pass text-pass',
-  failed: 'border-accent text-accent',
-  skipped: 'border-line text-slate-500 border-dashed',
+  pending: 'border-line text-mute',
+  active: 'border-warn/70 bg-warn/10 text-warn',
+  done: 'border-line-strong bg-white/[0.03] text-ink',
+  failed: 'border-accent/70 bg-accent/10 text-accent-hi',
+  skipped: 'border-line border-dashed text-mute',
 }
 const GLYPH: Record<StepState, string> = { pending: '○', active: '◐', done: '✓', failed: '✕', skipped: '–' }
 
 export function Stepper({ steps, elapsed }: { steps: { state: StepState; note?: string }[]; elapsed: number | null }) {
   return (
     <Card>
-      <ol className="grid gap-3 md:grid-cols-5">
+      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Pipeline progress">
         {steps.map((s, i) => (
-          <li key={i} className={`rounded border px-3 py-2 ${STYLE[s.state]}`}>
-            <div className="flex items-center gap-2 text-sm font-medium">
-              <span className={s.state === 'active' ? 'animate-pulse' : ''}>{GLYPH[s.state]}</span>
-              <span className="text-slate-200">{i + 1}. {STEP_NAMES[i]}</span>
+          <li key={i} className={`min-w-0 rounded-md border px-3 py-2.5 ${STYLE[s.state]}`} aria-current={s.state === 'active' ? 'step' : undefined}>
+            <div className="flex items-start gap-2 text-sm font-medium tracking-[-0.01em]">
+              <span aria-hidden="true" className={`mt-px ${s.state === 'active' ? 'animate-pulse' : ''}`}>{GLYPH[s.state]}</span>
+              <span className="min-w-0 text-ink">{i + 1}. {STEP_NAMES[i]}</span>
             </div>
-            <div className="mt-0.5 min-h-4 truncate text-xs" title={s.note}>
-              {s.note ?? s.state}
+            <div className="mt-1 min-h-4 pl-6 text-xs leading-4 [overflow-wrap:anywhere] line-clamp-2" title={s.note}>
+              <span className="sr-only">Status: </span>{s.note ?? s.state}
               {s.state === 'active' && elapsed != null && i === 1 && <Mono> · {elapsed} s</Mono>}
             </div>
           </li>

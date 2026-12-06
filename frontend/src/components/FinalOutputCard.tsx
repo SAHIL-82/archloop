@@ -2,11 +2,12 @@ import type { ExecuteResp, Run } from '../api/types'
 import { downloadJson, fmtInt, fmtMs, fmtTime } from '../lib/format'
 import { Badge, Card, Mono } from './ui/ui'
 
+const Row = ({ k, v }: { k: string; v: string }) => (
+  <div className="flex justify-between gap-4 border-t border-line py-2 text-sm"><span className="text-body">{k}</span><Mono>{v}</Mono></div>
+)
+
 export function FinalOutputCard({ exec, run }: { exec: ExecuteResp; run: Run | null }) {
   const a = exec.aggregate_result
-  const Row = ({ k, v }: { k: string; v: string }) => (
-    <div className="flex justify-between border-t border-line py-1.5 text-sm"><span className="text-slate-400">{k}</span><Mono>{v}</Mono></div>
-  )
   return (
     <Card title="Final Processed Output"
       right={<Badge tone={exec.results_match ? 'pass' : 'bad'}>{exec.results_match ? 'Candidate matches baseline' : 'MISMATCH vs baseline'}</Badge>}>
@@ -26,9 +27,9 @@ export function FinalOutputCard({ exec, run }: { exec: ExecuteResp; run: Run | n
         </div>
       </div>
       {(!exec.baseline.ok || !exec.candidate.ok) && (
-        <p className="mt-3 text-sm text-accent">Executor error: {exec.baseline.error || exec.candidate.error}</p>
+        <p className="mt-3 text-sm text-accent-hi">Executor error: {exec.baseline.error || exec.candidate.error}</p>
       )}
-      <button className="mt-4 rounded border border-line px-4 py-2 text-sm hover:border-accent"
+      <button type="button" className="btn btn-secondary mt-4"
         onClick={() => downloadJson(`archloop_report_${exec.workload}.json`, { run, execute: exec })}>
         Download JSON Report
       </button>

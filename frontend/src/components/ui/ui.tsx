@@ -5,14 +5,14 @@ export function Card({ title, right, children, className = '' }: {
   title?: string; right?: ReactNode; children: ReactNode; className?: string
 }) {
   return (
-    <section className={`rounded-lg border border-line bg-card ${className}`}>
+    <section className={`surface rounded-lg border border-line bg-card ${className}`}>
       {title && (
-        <header className="flex items-center justify-between border-b border-line px-4 py-2.5">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">{title}</h2>
+        <header className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-2.5">
+          <h2 className="eyebrow">{title}</h2>
           {right}
         </header>
       )}
-      <div className="p-4">{children}</div>
+      <div className="p-5">{children}</div>
     </section>
   )
 }
@@ -25,11 +25,11 @@ type Tone = 'pass' | 'warn' | 'bad' | 'neutral'
 const TONES: Record<Tone, string> = {
   pass: 'border-pass/40 bg-pass/10 text-pass',
   warn: 'border-warn/40 bg-warn/10 text-warn',
-  bad: 'border-accent/40 bg-accent/10 text-accent',
-  neutral: 'border-line bg-white/5 text-slate-300',
+  bad: 'border-accent/50 bg-accent/10 text-accent-hi',
+  neutral: 'border-line-strong bg-white/5 text-ink',
 }
 export const Badge = ({ tone = 'neutral', children, className = '' }: { tone?: Tone; children: ReactNode; className?: string }) => (
-  <span className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium ${TONES[tone]} ${className}`}>
+  <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${TONES[tone]} ${className}`}>
     {children}
   </span>
 )
@@ -47,23 +47,23 @@ export function ErrorBanner({ info, onDismiss, tone = 'bad' }: { info: BannerInf
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-semibold">{info.title}</div>
-          <div className="mt-0.5 text-slate-200">{info.message}</div>
+          <div className="mt-0.5 text-ink [overflow-wrap:anywhere]">{info.message}</div>
           {info.detail && info.detail.length > 0 && (
-            <ul className="mt-1 list-disc pl-5 text-slate-300">{info.detail.map((d, i) => <li key={i}>{d}</li>)}</ul>
+            <ul className="mt-1 list-disc pl-5 text-ink">{info.detail.map((d, i) => <li key={i}>{d}</li>)}</ul>
           )}
-          <div className="mt-1 font-mono text-xs text-slate-400">
+          <div className="mt-1 font-mono text-xs text-body">
             {info.endpoint}{info.status != null ? ` · HTTP ${info.status}` : ''}
           </div>
           {info.raw && (
             <>
-              <button className="mt-1 text-xs underline underline-offset-2" onClick={() => setOpen(!open)}>
+              <button type="button" aria-expanded={open} className="mt-1 rounded-sm text-xs underline underline-offset-2" onClick={() => setOpen(!open)}>
                 {open ? 'Hide' : 'Show'} raw details
               </button>
-              {open && <pre className="mt-1 max-h-48 overflow-auto rounded bg-black/40 p-2 text-xs text-slate-300 whitespace-pre-wrap">{info.raw}</pre>}
+              {open && <pre className="scroll-contain mt-1 max-h-48 overflow-auto rounded bg-bg p-2 font-mono text-xs text-ink whitespace-pre-wrap [overflow-wrap:anywhere]">{info.raw}</pre>}
             </>
           )}
         </div>
-        {onDismiss && <button aria-label="Dismiss" className="text-slate-400 hover:text-white" onClick={onDismiss}>✕</button>}
+        {onDismiss && <button type="button" aria-label="Dismiss" className="btn btn-ghost btn-sm" onClick={onDismiss}><span aria-hidden="true">✕</span></button>}
       </div>
     </div>
   )
