@@ -37,7 +37,7 @@ export function AttemptTrace({ run }: { run: Run | null }) {
                     {a.error && (
                       <div>
                         <button type="button" className="mt-1 text-xs underline underline-offset-2" onClick={() => setErrOpen(errOpen === i ? null : i)}>error</button>
-                        {errOpen === i && <pre className="mt-1 max-h-40 max-w-md overflow-auto whitespace-pre-wrap rounded bg-black/40 p-2 text-ink">{a.error}</pre>}
+                        {errOpen === i && <pre className="mt-1 max-h-40 max-w-md overflow-auto whitespace-pre-wrap rounded bg-bg p-2 text-ink">{a.error}</pre>}
                       </div>
                     )}
                   </td>

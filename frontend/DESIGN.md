@@ -734,3 +734,11 @@ The brand uses STACKED shadows — multiple small offsets layered to fake natura
 - Don't promote the geometric sans to weight 700. The brand's display ceiling is 600.
 - Don't pair the marketing 100-px pill CTA shape with the 6-px nav radius on the same screen — pick a scale and stay there.
 - Don't set body paragraphs in the mono face. The mono is for code + technical labels only.
+
+
+## ArchLoop theme addendum (current)
+Overrides the Vercel-inspired palette above. Tokens live in `src/index.css`.
+- **Stealth Dark (default):** canvas `#0E0E10`, card `#16161A`, raised `#1D1D22`, ink `#FFFFFF`.
+- **Studio Light:** canvas `#ECECEF`, card `#FFFFFF`, ink `#111113`, soft studio shadows.
+- **Accent:** CodeRed `#ED2024` (primary actions, active states). **Emerald** (`pass`) ONLY for verified-pass states; Mode badges in the hero stay neutral/amber.
+- Showcase hero: giant low-opacity watermark per target, layered metallic SVG chip, glass processor dock with `layoutId` highlight.

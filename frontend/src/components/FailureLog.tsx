@@ -33,7 +33,7 @@ export function FailureLog({ data, onClose, onRefresh }: { data: FailuresResp | 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/70" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex justify-end bg-scrim" onClick={onClose}>
       <aside role="dialog" aria-modal="true" aria-labelledby="failure-log-title" className="drawer surface-modal flex h-full w-full max-w-3xl flex-col border-l border-line bg-card" onClick={(e) => e.stopPropagation()}>
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
           <h2 id="failure-log-title" className="text-base font-semibold tracking-[-0.02em]">Failure &amp; Audit Log <Mono className="text-body">({data?.total ?? '—'})</Mono></h2>

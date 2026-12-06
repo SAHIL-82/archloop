@@ -13,3 +13,8 @@ benchmarks/failures.jsonl
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
 .playwright/
+
+# Local agent/skill files
+.agents/
+.claude/
+skills-lock.json

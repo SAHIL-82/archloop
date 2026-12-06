@@ -1,3 +1,4 @@
+import { MotionConfig } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, toApiError } from './api/client'
 import type { BaselineResp, CustomCppResp, Bench, ExecuteResp, FailuresResp, Run, SystemInfo } from './api/types'
@@ -14,7 +15,10 @@ import { Header } from './components/Header'
 import { RemarksPanel } from './components/RemarksPanel'
 import { computeCustomSteps, computeSteps, type Phase, Stepper } from './components/Stepper'
 import { TrustBadge } from './components/TrustBadge'
-import { type BannerInfo, bannerFromError, Card, ErrorBanner } from './components/ui/ui'
+import { type BannerInfo, Badge, bannerFromError, Card, ErrorBanner } from './components/ui/ui'
+import { Showcase } from './components/showcase/Showcase'
+import { scrollToId } from './lib/scroll'
+import { useTheme } from './lib/theme'
 import { canApprove, deriveTrust } from './lib/trust'
 
 const OUTCOME_NOTE: Record<string, string> = {
@@ -28,6 +32,7 @@ const OUTCOME_NOTE: Record<string, string> = {
 }
 
 export default function App() {
+  const { theme, toggle: toggleTheme } = useTheme()
   const [sys, setSys] = useState<SystemInfo | null>(null)
   const [cfg, setCfg] = useState<Config>({ target_id: 'apple_silicon', purpose: 'max_throughput', workload: 'telemetry_1m', constraint: '', customCode: '', simulate429: false })
   const [phase, setPhase] = useState<Phase>('idle')
@@ -177,10 +182,27 @@ export default function App() {
   const hasRun = phase !== 'idle'
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-accent focus:px-3 focus:py-2 focus:text-white">Skip to main content</a>
-      <Header sys={sys} targetId={cfg.target_id} staticCpp={cfg.workload === 'custom_cpp_static'} failureTotal={failures?.total ?? null} onOpenLog={() => { setLogOpen(true); void loadFailures() }} />
-      <main id="main" className="mx-auto max-w-[1400px] space-y-5 px-6 py-6">
+      <Header sys={sys} failureTotal={failures?.total ?? null} onOpenLog={() => { setLogOpen(true); void loadFailures() }} theme={theme} onToggleTheme={toggleTheme} />
+      <main id="main">
+      <Showcase sys={sys} targetId={cfg.target_id} workload={cfg.workload} busy={busy}
+        onTarget={(id) => setCfg((c) => ({ ...c, target_id: id }))}
+        onWorkload={(w) => setCfg((c) => ({ ...c, workload: w }))}
+        onCta={() => scrollToId('config', 'analyze-btn')} />
+      <section id="workbench" aria-labelledby="workbench-title" className="mx-auto max-w-[1400px] scroll-mt-20 space-y-5 px-6 pb-16 pt-14">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="eyebrow">Workbench</p>
+            <h2 id="workbench-title" className="text-3xl font-bold tracking-[-0.035em]">Precision optimization</h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {isCustom && <Badge tone="warn">Static C++ Mode — Assembly &amp; llvm-mca Only (No Execution)</Badge>}
+            {!isCustom && mode === 1 && <Badge tone="neutral">Mode 1: Native Run + Live Benchmarks</Badge>}
+            {!isCustom && mode === 2 && <Badge tone="warn">Mode 2: Cross-Target Static Remarks — Live Timing Disabled</Badge>}
+          </div>
+        </div>
         <div aria-live="polite" className="space-y-3 empty:hidden">
         {banners.map((b) => (
           <ErrorBanner key={b.id} info={b} tone={b.tone} onDismiss={() => setBanners((x) => x.filter((y) => y.id !== b.id))} />
@@ -189,7 +211,7 @@ export default function App() {
         {!sys && banners.length > 0 && (
           <button type="button" className="btn btn-secondary" onClick={() => { clearBanners(); void loadSystem(); void loadFailures() }}>Retry Connection</button>
         )}
-        <ConfigBar sys={sys} cfg={cfg} setCfg={setCfg} busy={busy} onRun={() => void analyze(cfg.constraint)} />
+        <div id="config" className="scroll-mt-24"><ConfigBar sys={sys} cfg={cfg} setCfg={setCfg} busy={busy} onRun={() => void analyze(cfg.constraint)} /></div>
         <Stepper steps={steps} elapsed={elapsed} />
         {hasRun && isCustom && custom && (
           <>
@@ -224,7 +246,8 @@ export default function App() {
               <RemarksPanel before={run?.baseline_remarks ?? baseline?.remarks.remarks ?? null} after={lastCandRemarks} />
             </div>
             <AttemptTrace run={run} />
-            <BenchmarkTable run={run} bench={bench} mode={mode} workload={cfg.workload} source={benchSource} />
+            <div id="benchmarks"><BenchmarkTable run={run} bench={bench} baselineBench={baseline?.timing} mode={mode} workload={cfg.workload} source={benchSource}
+              baselineRemarks={run?.baseline_remarks ?? baseline?.remarks.remarks ?? null} candidateRemarks={lastCandRemarks} candidateCode={run?.candidate_code} /></div>
             <DecisionBar
               canApprove={canApprove(trust) && phase === 'review'}
               canRevise={cfg.constraint.trim().length > 0 && (phase === 'review' || phase === 'done')}
@@ -237,8 +260,10 @@ export default function App() {
             {exec && <FinalOutputCard exec={exec} run={run} />}
           </>
         )}
+      </section>
       </main>
       {logOpen && <FailureLog data={failures} onClose={() => setLogOpen(false)} onRefresh={() => void loadFailures()} />}
     </div>
+    </MotionConfig>
   )
 }

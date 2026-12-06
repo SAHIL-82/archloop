@@ -1,63 +1,77 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { diffLines } from 'diff'
+import { Check, ChevronsDownUp, ChevronsUpDown, Copy } from 'lucide-react'
 import { Card } from './ui/ui'
 
-interface Row { l?: string; r?: string; ln?: number; rn?: number; kind: 'same' | 'del' | 'add' | 'chg' }
+interface Line { n: number; text: string; changed: boolean }
 
-function buildRows(a: string, b: string): Row[] {
-  const rows: Row[] = []
-  let ln = 1
-  let rn = 1
-  const parts = diffLines(a, b)
-  for (let i = 0; i < parts.length; i++) {
-    const p = parts[i]
+/** Each file keeps its own contiguous numbering: no blank filler rows are inserted to align the two panes. */
+function buildPanes(a: string, b: string): { left: Line[]; right: Line[] } {
+  const left: Line[] = [], right: Line[] = []
+  for (const p of diffLines(a, b)) {
     const lines = p.value.replace(/\n$/, '').split('\n')
-    if (!p.added && !p.removed) {
-      for (const t of lines) rows.push({ l: t, r: t, ln: ln++, rn: rn++, kind: 'same' })
-    } else if (p.removed) {
-      const next = parts[i + 1]
-      const addLines = next?.added ? next.value.replace(/\n$/, '').split('\n') : []
-      const n = Math.max(lines.length, addLines.length)
-      for (let k = 0; k < n; k++) {
-        rows.push({
-          l: lines[k], r: addLines[k],
-          ln: k < lines.length ? ln++ : undefined, rn: k < addLines.length ? rn++ : undefined,
-          kind: lines[k] !== undefined && addLines[k] !== undefined ? 'chg' : lines[k] !== undefined ? 'del' : 'add',
-        })
-      }
-      if (next?.added) i++
-    } else {
-      for (const t of lines) rows.push({ r: t, rn: rn++, kind: 'add' })
-    }
+    if (p.removed) for (const t of lines) left.push({ n: left.length + 1, text: t, changed: true })
+    else if (p.added) for (const t of lines) right.push({ n: right.length + 1, text: t, changed: true })
+    else for (const t of lines) { left.push({ n: left.length + 1, text: t, changed: false }); right.push({ n: right.length + 1, text: t, changed: false }) }
   }
-  return rows
+  return { left, right }
 }
 
-const cell = 'whitespace-pre-wrap break-all px-2 py-px align-top'
-export function CodeDiff({ baseline, candidate, candidateLabel, baselineLabel = 'baseline_kernel.hpp (read-only)', title = 'Baseline vs Candidate' }: {
-  baseline: string; candidate: string; candidateLabel: string; baselineLabel?: string; title?: string
-}) {
-  const rows = useMemo(() => buildRows(baseline, candidate), [baseline, candidate])
-  const same = baseline === candidate
+export const countLines = (s: string) => (s ? s.replace(/\n$/, '').split('\n').length : 0)
+
+function Pane({ label, lines, tone, collapsed }: { label: string; lines: Line[]; tone: string; collapsed: boolean }) {
   return (
-    <Card title={title} right={same ? <span className="text-xs text-warn">candidate identical to original source</span> : undefined}>
-      <div className="grid grid-cols-2 gap-4 border-b border-line pb-2 font-mono text-xs text-body">
-        <span className="min-w-0 truncate" title={baselineLabel}>{baselineLabel}</span><span className="min-w-0 truncate" title={candidateLabel}>{candidateLabel}</span>
+    <div className="min-w-0">
+      <div className="mb-2 flex items-center justify-between gap-2 border-b border-line pb-2 font-mono text-xs text-body">
+        <span className="min-w-0 truncate" title={label}>{label}</span>
+        <span className="shrink-0 tabular-nums text-ink">{lines.length} lines</span>
       </div>
-      <div className="scroll-contain mt-2 max-h-[28rem] overflow-auto rounded-md bg-bg font-mono text-xs leading-5" tabIndex={0} role="region" aria-label="Code diff">
+      <div className={`code-scroll rounded-md bg-bg font-mono text-xs leading-5 ${collapsed ? 'max-h-[32rem] overflow-auto' : 'overflow-x-auto'}`}
+        tabIndex={0} role="region" aria-label={`${label} code`}>
         <table className="w-full table-fixed border-collapse">
-          <colgroup><col className="w-9" /><col /><col className="w-9" /><col /></colgroup>
+          <colgroup><col className="w-10" /><col /></colgroup>
           <tbody>
-            {rows.map((r, i) => (
-              <tr key={i}>
-                <td className="select-none px-1 text-right align-top text-mute" aria-hidden="true">{r.ln}</td>
-                <td className={`${cell} ${r.kind === 'del' || r.kind === 'chg' ? 'bg-accent/15' : ''}`}>{r.l ?? ''}</td>
-                <td className="select-none px-1 text-right align-top text-mute" aria-hidden="true">{r.rn}</td>
-                <td className={`${cell} ${r.kind === 'add' || r.kind === 'chg' ? 'bg-white/[0.07]' : ''}`}>{r.r ?? ''}</td>
+            {lines.map((l) => (
+              <tr key={l.n}>
+                <td className="select-none px-1.5 text-right align-top tabular-nums text-mute" aria-hidden="true">{l.n}</td>
+                <td className={`whitespace-pre-wrap break-all px-2 py-px align-top ${l.changed ? tone : ''}`}>{l.text || ' '}</td>
               </tr>
             ))}
           </tbody>
         </table>
+      </div>
+    </div>
+  )
+}
+
+export function CodeDiff({ baseline, candidate, candidateLabel, baselineLabel = 'baseline_kernel.hpp (read-only)', title = 'Baseline vs Candidate' }: {
+  baseline: string; candidate: string; candidateLabel: string; baselineLabel?: string; title?: string
+}) {
+  const { left, right } = useMemo(() => buildPanes(baseline, candidate), [baseline, candidate])
+  const [collapsed, setCollapsed] = useState(false) // default: full code, no vertical clipping
+  const [copied, setCopied] = useState(false)
+  const same = baseline === candidate
+
+  async function copy() {
+    try { await navigator.clipboard.writeText(candidate); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* clipboard unavailable */ }
+  }
+
+  return (
+    <Card title={title} right={
+      <div className="flex flex-wrap items-center gap-2">
+        {same && <span className="text-xs text-warn">candidate identical to original source</span>}
+        <span className="font-mono text-xs tabular-nums text-body">{left.length} lines → {right.length} lines</span>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={copy} aria-live="polite">
+          {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}{copied ? 'Copied' : 'Copy Candidate'}
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" aria-expanded={!collapsed} onClick={() => setCollapsed((c) => !c)}>
+          {collapsed ? <ChevronsUpDown size={14} aria-hidden="true" /> : <ChevronsDownUp size={14} aria-hidden="true" />}{collapsed ? 'Expand Full Code' : 'Collapse'}
+        </button>
+      </div>
+    }>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Pane label={baselineLabel} lines={left} tone="bg-accent/15" collapsed={collapsed} />
+        <Pane label={candidateLabel} lines={right} tone="bg-ink/[0.07]" collapsed={collapsed} />
       </div>
     </Card>
   )

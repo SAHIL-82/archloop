@@ -5,14 +5,14 @@ export function Card({ title, right, children, className = '' }: {
   title?: string; right?: ReactNode; children: ReactNode; className?: string
 }) {
   return (
-    <section className={`surface rounded-lg border border-line bg-card ${className}`}>
+    <section className={`surface rounded-xl border border-line bg-card ${className}`}>
       {title && (
-        <header className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-2.5">
+        <header className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-2.5 sm:px-6">
           <h2 className="eyebrow">{title}</h2>
           {right}
         </header>
       )}
-      <div className="p-5">{children}</div>
+      <div className="p-5 sm:p-6">{children}</div>
     </section>
   )
 }
@@ -26,7 +26,7 @@ const TONES: Record<Tone, string> = {
   pass: 'border-pass/40 bg-pass/10 text-pass',
   warn: 'border-warn/40 bg-warn/10 text-warn',
   bad: 'border-accent/50 bg-accent/10 text-accent-hi',
-  neutral: 'border-line-strong bg-white/5 text-ink',
+  neutral: 'border-line-strong bg-ink/5 text-ink',
 }
 export const Badge = ({ tone = 'neutral', children, className = '' }: { tone?: Tone; children: ReactNode; className?: string }) => (
   <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${TONES[tone]} ${className}`}>

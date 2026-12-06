@@ -59,7 +59,7 @@ export function computeCustomSteps(phase: Phase, custom: CustomCppResp | null): 
 const STYLE: Record<StepState, string> = {
   pending: 'border-line text-mute',
   active: 'border-warn/70 bg-warn/10 text-warn',
-  done: 'border-line-strong bg-white/[0.03] text-ink',
+  done: 'border-line-strong bg-ink/[0.03] text-ink',
   failed: 'border-accent/70 bg-accent/10 text-accent-hi',
   skipped: 'border-line border-dashed text-mute',
 }

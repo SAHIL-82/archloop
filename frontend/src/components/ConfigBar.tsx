@@ -84,10 +84,10 @@ export function ConfigBar({ sys, cfg, setCfg, busy, onRun }: {
             name="constraint" autoComplete="off" placeholder="e.g. keep stack usage under 64 KB…" onChange={(e) => set('constraint', e.target.value)} />
         </div>
         <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm text-ink">
-          <input type="checkbox" name="simulate429" className="size-4 accent-[#F59E0B]" checked={cfg.simulate429} onChange={(e) => set('simulate429', e.target.checked)} />
+          <input type="checkbox" name="simulate429" className="size-4 accent-warn" checked={cfg.simulate429} onChange={(e) => set('simulate429', e.target.checked)} />
           Simulate HTTP 429
         </label>
-        <button type="button" onClick={onRun} disabled={busy || !sys} className="btn btn-primary px-5">
+        <button type="button" id="analyze-btn" onClick={onRun} disabled={busy || !sys} className="btn btn-primary px-5">
           {busy ? 'Running…' : 'Analyze & Optimize'}
         </button>
       </div>
