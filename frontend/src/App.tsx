@@ -12,7 +12,7 @@ import { FailureLog } from './components/FailureLog'
 import { FinalOutputCard } from './components/FinalOutputCard'
 import { Header } from './components/Header'
 import { RemarksPanel } from './components/RemarksPanel'
-import { computeSteps, type Phase, Stepper } from './components/Stepper'
+import { computeCustomSteps, computeSteps, type Phase, Stepper } from './components/Stepper'
 import { TrustBadge } from './components/TrustBadge'
 import { type BannerInfo, bannerFromError, Card, ErrorBanner } from './components/ui/ui'
 import { canApprove, deriveTrust } from './lib/trust'
@@ -155,7 +155,7 @@ export default function App() {
   }
 
   const trust = deriveTrust(run, rejected, phase === 'optimizing')
-  const steps = computeSteps(phase, run, baseline ? baseline.remarks.ok : null)
+  const steps = cfg.workload === 'custom_cpp_static' ? computeCustomSteps(phase, custom) : computeSteps(phase, run, baseline ? baseline.remarks.ok : null)
   const lastAgnes = useMemo(() => [...(run?.attempts ?? [])].reverse().find((a) => a.agnes)?.agnes ?? null, [run])
   const lastCandRemarks = useMemo(() => [...(run?.attempts ?? [])].reverse().find((a) => a.candidate_remarks)?.candidate_remarks ?? null, [run])
   const mode = run?.mode ?? baseline?.mode ?? sys?.target_modes[cfg.target_id]
@@ -178,7 +178,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      <Header sys={sys} targetId={cfg.target_id} failureTotal={failures?.total ?? null} onOpenLog={() => { setLogOpen(true); void loadFailures() }} />
+      <Header sys={sys} targetId={cfg.target_id} staticCpp={cfg.workload === 'custom_cpp_static'} failureTotal={failures?.total ?? null} onOpenLog={() => { setLogOpen(true); void loadFailures() }} />
       <main className="mx-auto max-w-7xl space-y-4 p-6">
         {banners.map((b) => (
           <ErrorBanner key={b.id} info={b} tone={b.tone} onDismiss={() => setBanners((x) => x.filter((y) => y.id !== b.id))} />

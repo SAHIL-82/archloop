@@ -1,8 +1,8 @@
 import type { SystemInfo } from '../api/types'
 import { Badge } from './ui/ui'
 
-export function Header({ sys, targetId, failureTotal, onOpenLog }: {
-  sys: SystemInfo | null; targetId: string; failureTotal: number | null; onOpenLog: () => void
+export function Header({ sys, targetId, staticCpp, failureTotal, onOpenLog }: {
+  sys: SystemInfo | null; targetId: string; staticCpp?: boolean; failureTotal: number | null; onOpenLog: () => void
 }) {
   const mode = sys ? sys.target_modes[targetId] : undefined
   const h = sys?.host
@@ -18,8 +18,9 @@ export function Header({ sys, targetId, failureTotal, onOpenLog }: {
         </div>
       </div>
       <div className="flex items-center gap-3">
-        {mode === 1 && <Badge tone="pass">Mode 1: Native Verified + Live Benchmarks</Badge>}
-        {mode === 2 && <Badge tone="warn">Mode 2: Cross-Target Static Remarks — Live Timing Disabled</Badge>}
+        {staticCpp && <Badge tone="warn">Static C++ Mode — Assembly &amp; llvm-mca Only (No Execution)</Badge>}
+        {!staticCpp && mode === 1 && <Badge tone="pass">Mode 1: Native Verified + Live Benchmarks</Badge>}
+        {!staticCpp && mode === 2 && <Badge tone="warn">Mode 2: Cross-Target Static Remarks — Live Timing Disabled</Badge>}
         <button onClick={onOpenLog}
           className="flex items-center gap-2 rounded border border-line bg-bg px-3 py-1.5 text-sm hover:border-accent">
           Failure Log

@@ -1,4 +1,4 @@
-import type { Run } from '../api/types'
+import type { CustomCppResp, Run } from '../api/types'
 import { verifierScore } from '../lib/trust'
 import { Card, Mono } from './ui/ui'
 
@@ -37,6 +37,23 @@ export function computeSteps(phase: Phase, run: Run | null, baselineOk: boolean 
     run.mode === 2 ? S('skipped', 'timing disabled (cross-target)') : verified ? S('done') : speedFail ? S('failed', 'not faster than baseline') : S('skipped'),
     human,
   ]
+}
+
+/** Stepper for custom_cpp_static: no verifier / benchmark runs, so those steps are always skipped. */
+export function computeCustomSteps(phase: Phase, custom: CustomCppResp | null): { state: StepState; note?: string }[] {
+  const S = (state: StepState, note?: string) => ({ state, note })
+  const skipV = S('skipped', 'static mode — no execution')
+  const skipB = S('skipped', 'static mode — asm/mca only')
+  if (phase === 'idle') return STEP_NAMES.map(() => S('pending'))
+  if (phase === 'baseline' || phase === 'optimizing') return [S('done'), S('active', 'running in orchestrator'), skipV, skipB, S('pending')]
+  if (!custom) return [S('failed', 'request failed'), S('skipped'), skipV, skipB, S('skipped')]
+  const n = custom.attempts.length
+  const review = S('done', 'static review only')
+  if (custom.outcome === 'snippet_compile_failed') return [S('failed', 'snippet did not compile'), S('skipped'), skipV, skipB, S('skipped', 'nothing to review')]
+  const attempts = `${n} attempt${n === 1 ? '' : 's'}`
+  const ok = custom.outcome === 'static_vectorized_unverified'
+  const agnes = ok || custom.outcome === 'not_vectorizable_original_retained' ? S('done', attempts) : S('failed', `${custom.outcome.replace(/_/g, ' ')} (${attempts})`)
+  return [S('done'), agnes, skipV, skipB, review]
 }
 
 const STYLE: Record<StepState, string> = {
