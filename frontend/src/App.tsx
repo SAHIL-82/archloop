@@ -1,0 +1,202 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { api, toApiError } from './api/client'
+import type { BaselineResp, Bench, ExecuteResp, FailuresResp, Run, SystemInfo } from './api/types'
+import { AgnesPanel } from './components/AgnesPanel'
+import { AttemptTrace } from './components/AttemptTrace'
+import { BenchmarkTable } from './components/BenchmarkTable'
+import { CodeDiff } from './components/CodeDiff'
+import { type Config, ConfigBar } from './components/ConfigBar'
+import { DecisionBar } from './components/DecisionBar'
+import { FailureLog } from './components/FailureLog'
+import { FinalOutputCard } from './components/FinalOutputCard'
+import { Header } from './components/Header'
+import { RemarksPanel } from './components/RemarksPanel'
+import { computeSteps, type Phase, Stepper } from './components/Stepper'
+import { TrustBadge } from './components/TrustBadge'
+import { type BannerInfo, bannerFromError, Card, ErrorBanner } from './components/ui/ui'
+import { canApprove, deriveTrust } from './lib/trust'
+
+const OUTCOME_NOTE: Record<string, string> = {
+  failed_all_attempts_restored: 'All attempts failed; candidate_kernel.hpp was restored to its previous contents.',
+  agnes_unavailable_baseline_retained: 'Agnes was unavailable; baseline retained.',
+  not_vectorizable_baseline_retained: 'Agnes judged the loop not vectorizable; baseline retained.',
+  negative_control_retained_baseline: 'Loop-carried dependency is not vectorizable; baseline retained, no AI call made.',
+  negative_control_unexpected_vectorized: 'Negative control unexpectedly vectorized — investigate.',
+  baseline_compile_failed: 'Baseline failed to compile with the selected flags.',
+  internal_error_restored: 'Internal orchestrator error; candidate restored.',
+}
+
+export default function App() {
+  const [sys, setSys] = useState<SystemInfo | null>(null)
+  const [cfg, setCfg] = useState<Config>({ target_id: 'apple_silicon', purpose: 'max_throughput', workload: 'telemetry_1m', constraint: '', simulate429: false })
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [baseline, setBaseline] = useState<BaselineResp | null>(null)
+  const [run, setRun] = useState<Run | null>(null)
+  const [exec, setExec] = useState<ExecuteResp | null>(null)
+  const [rejected, setRejected] = useState(false)
+  const [failures, setFailures] = useState<FailuresResp | null>(null)
+  const [logOpen, setLogOpen] = useState(false)
+  const [banners, setBanners] = useState<(BannerInfo & { id: number; tone?: 'warn' })[]>([])
+  const [elapsed, setElapsed] = useState<number | null>(null)
+  const bid = useRef(0)
+
+  const pushBanner = useCallback((b: BannerInfo, tone?: 'warn') => setBanners((x) => [...x, { ...b, id: ++bid.current, tone }]), [])
+  const clearBanners = () => setBanners([])
+
+  const loadFailures = useCallback(async () => {
+    try { setFailures(await api.failures()) } catch { /* surfaced by the system banner; keep last value */ }
+  }, [])
+
+  const loadSystem = useCallback(async () => {
+    try {
+      const s = await api.system()
+      setSys(s)
+      setCfg((c) => {
+        const t = s.targets[c.target_id] ? c.target_id : Object.keys(s.targets)[0]
+        const p = s.purposes[c.purpose] ? c.purpose : Object.keys(s.purposes)[0]
+        return { ...c, target_id: t, purpose: p }
+      })
+      return true
+    } catch (e) {
+      pushBanner(bannerFromError('Backend unavailable — cannot load /api/system', toApiError(e, 'GET /api/system')))
+      return false
+    }
+  }, [pushBanner])
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadSystem(); void loadFailures()
+    const t = setInterval(loadFailures, 10_000)
+    return () => clearInterval(t)
+  }, [loadSystem, loadFailures])
+
+  useEffect(() => {
+    if (phase !== 'optimizing') return
+    const t0 = Date.now()
+    const t = setInterval(() => setElapsed(Math.floor((Date.now() - t0) / 1000)), 1000)
+    return () => { clearInterval(t); setElapsed(null) }
+  }, [phase])
+
+  const busy = phase === 'baseline' || phase === 'optimizing' || phase === 'executing'
+
+  async function analyze(constraint: string) {
+    clearBanners()
+    setRun(null); setExec(null); setBaseline(null); setRejected(false)
+    const sel = { target_id: cfg.target_id, purpose: cfg.purpose, workload: cfg.workload }
+    setPhase('baseline')
+    try {
+      const b = await api.baseline(sel)
+      setBaseline(b)
+      if (!b.remarks.ok) pushBanner({ title: 'Baseline compile failed', message: 'Clang could not compile the baseline with the selected target flags.', raw: b.remarks.compile_errors })
+      if (b.build && !b.build.ok) pushBanner({ title: 'Native build failed', message: 'Engine build failed; timings unavailable.', raw: b.build.errors })
+      if (b.timing && !b.timing.ok) pushBanner({ title: 'Baseline benchmark failed', message: b.timing.error ?? 'unknown error' }, 'warn')
+    } catch (e) {
+      pushBanner(bannerFromError('Baseline step failed', toApiError(e, 'POST /api/baseline')))
+      setPhase('idle'); void loadFailures(); return
+    }
+    setPhase('optimizing')
+    try {
+      const r = await api.optimize({ ...sel, user_constraint: constraint.trim() || undefined, simulate_429: cfg.simulate429 })
+      setRun(r)
+      if (r.outcome !== 'verified') {
+        pushBanner({
+          title: `Run ended: ${r.outcome}`, message: OUTCOME_NOTE[r.outcome] ?? r.note ?? 'Baseline retained.',
+          raw: r.error,
+        }, r.outcome.startsWith('negative_control_retained') ? 'warn' : undefined)
+      }
+      setPhase(r.outcome === 'verified' ? 'review' : 'done')
+    } catch (e) {
+      pushBanner(bannerFromError('Optimize step failed', toApiError(e, 'POST /api/optimize')))
+      setPhase('idle')
+    }
+    void loadFailures()
+  }
+
+  async function approve(threshold: number) {
+    setPhase('executing')
+    try {
+      const r = await api.execute(cfg.workload, threshold)
+      setExec(r)
+      if (!r.results_match) pushBanner({ title: 'Result mismatch', message: 'Candidate output differs from baseline on the full dataset.' })
+      setPhase('done')
+    } catch (e) {
+      pushBanner(bannerFromError('Execute failed', toApiError(e, 'POST /api/execute')))
+      setPhase('review')
+    }
+    void loadFailures()
+  }
+
+  async function reject(reason: string) {
+    try {
+      const r = await api.reject(run?.run_id ?? null, reason.trim() || null)
+      setRejected(true); setPhase('rejected')
+      if (!r.rebuild_ok) pushBanner({ title: 'Candidate reset, but rebuild failed', message: 'candidate_kernel.hpp was restored to the stub; engine rebuild reported an error.' }, 'warn')
+      await loadSystem()
+    } catch (e) {
+      pushBanner(bannerFromError('Reject failed', toApiError(e, 'POST /api/reject')))
+    }
+    void loadFailures()
+  }
+
+  const trust = deriveTrust(run, rejected, phase === 'optimizing')
+  const steps = computeSteps(phase, run, baseline ? baseline.remarks.ok : null)
+  const lastAgnes = useMemo(() => [...(run?.attempts ?? [])].reverse().find((a) => a.agnes)?.agnes ?? null, [run])
+  const lastCandRemarks = useMemo(() => [...(run?.attempts ?? [])].reverse().find((a) => a.candidate_remarks)?.candidate_remarks ?? null, [run])
+  const mode = run?.mode ?? baseline?.mode ?? sys?.target_modes[cfg.target_id]
+
+  let bench: Bench | null = null
+  let benchSource = ''
+  const attBench = [...(run?.attempts ?? [])].reverse().find((a) => a.benchmark)?.benchmark
+  if (run && (run.benchmark || attBench)) {
+    bench = (run.benchmark ?? attBench) as Bench
+    benchSource = run.outcome === 'verified' ? 'candidate under test' : 'last benchmarked attempt (not accepted)'
+  } else if (baseline?.timing) {
+    bench = baseline.timing
+    benchSource = 'pre-optimization: currently installed candidate'
+  }
+
+  const candidateText = run?.candidate_code ?? sys?.candidate_source ?? ''
+  const hasRun = phase !== 'idle'
+
+  return (
+    <div className="min-h-screen">
+      <Header sys={sys} targetId={cfg.target_id} failureTotal={failures?.total ?? null} onOpenLog={() => { setLogOpen(true); void loadFailures() }} />
+      <main className="mx-auto max-w-7xl space-y-4 p-6">
+        {banners.map((b) => (
+          <ErrorBanner key={b.id} info={b} tone={b.tone} onDismiss={() => setBanners((x) => x.filter((y) => y.id !== b.id))} />
+        ))}
+        {!sys && banners.length > 0 && (
+          <button className="rounded border border-line px-3 py-1.5 text-sm hover:border-accent" onClick={() => { clearBanners(); void loadSystem(); void loadFailures() }}>Retry connection</button>
+        )}
+        <ConfigBar sys={sys} cfg={cfg} setCfg={setCfg} busy={busy} onRun={() => void analyze(cfg.constraint)} />
+        <Stepper steps={steps} elapsed={elapsed} />
+        {hasRun && (
+          <>
+            <Card title="Review & Evidence"><TrustBadge trust={trust} /></Card>
+            {sys && (
+              <CodeDiff baseline={sys.baseline_source} candidate={candidateText}
+                candidateLabel={run?.candidate_code ? 'candidate_kernel.hpp (Agnes proposal)' : 'candidate_kernel.hpp (installed)'} />
+            )}
+            <div className="grid gap-4 lg:grid-cols-2">
+              <AgnesPanel agnes={lastAgnes} />
+              <RemarksPanel before={run?.baseline_remarks ?? baseline?.remarks.remarks ?? null} after={lastCandRemarks} />
+            </div>
+            <AttemptTrace run={run} />
+            <BenchmarkTable run={run} bench={bench} mode={mode} workload={cfg.workload} source={benchSource} />
+            <DecisionBar
+              canApprove={canApprove(trust) && phase === 'review'}
+              canRevise={cfg.constraint.trim().length > 0 && (phase === 'review' || phase === 'done')}
+              canReject={!!run && phase === 'review'}
+              busy={busy}
+              onApprove={(t) => void approve(t)}
+              onRevise={() => void analyze(cfg.constraint)}
+              onReject={(r) => void reject(r)}
+            />
+            {exec && <FinalOutputCard exec={exec} run={run} />}
+          </>
+        )}
+      </main>
+      {logOpen && <FailureLog data={failures} onClose={() => setLogOpen(false)} onRefresh={() => void loadFailures()} />}
+    </div>
+  )
+}

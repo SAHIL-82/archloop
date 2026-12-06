@@ -29,3 +29,11 @@
 - Stages: input_validation | baseline_compile | agnes_api | intrinsics_gate | candidate_compile | verifier | speed_gate | negative_control | execute | human_reject (+ internal_error).
 - `GET /api/failures[?limit=N][&format=download]` -> `{total, counts_by_stage, failures[newest first]}`
 - `POST /api/reject {run_id?, reason?}` -> logs `human_reject`, restores `candidate_kernel.hpp` from `backend/config/candidate_stub.hpp`, rebuilds.
+
+# HANDOFF: /frontend (React + TS + Vite + Tailwind v4)
+1. Install (once): `cd frontend && npm install`
+2. Dev server (must be http://localhost:5173; backend CORS allows only that origin): `cd frontend && npm run dev`
+3. Build / type-check: `cd frontend && npm run build`
+4. Lint: `cd frontend && npm run lint`
+5. Backend must be running at http://127.0.0.1:8000 (see /backend handoff); API base is set in `frontend/src/api/client.ts`
+6. Workload "Invalid Input Test" intentionally sends an invalid workload to exercise the 400 + `input_validation` failure path

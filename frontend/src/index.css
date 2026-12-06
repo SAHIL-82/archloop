@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0A0D12;
+  --color-card: #11161F;
+  --color-line: #232B38;
+  --color-accent: #ED2024;
+  --color-pass: #10B981;
+  --color-warn: #F59E0B;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+html, body, #root { min-height: 100%; }
+body { background: var(--color-bg); color: #E5E9F0; font-family: var(--font-sans); margin: 0; }
+::selection { background: rgba(237, 32, 36, 0.35); }
