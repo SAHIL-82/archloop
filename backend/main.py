@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from services import failure_logger as fl
+from services import custom_cpp
 from services import orchestrator as orch
 from services.hw_probe import probe
 from services.paths import CANDIDATE, INCLUDE
@@ -25,6 +26,13 @@ class OptimizeReq(BaseModel):
     workload: str
     user_constraint: str | None = None
     simulate_429: bool = False
+
+
+class CustomCppReq(BaseModel):
+    target_id: str
+    purpose: str
+    code: str
+    user_constraint: str | None = None
 
 
 class ExecuteReq(BaseModel):
@@ -62,7 +70,9 @@ def system():
     return {"host": host, "targets": p["targets"], "purposes": p["purposes"], "workloads": p["workloads"],
             "target_modes": {k: orch.mode_for(v, host) for k, v in p["targets"].items()},
             "baseline_source": (INCLUDE / "baseline_kernel.hpp").read_text(),
-            "candidate_source": CANDIDATE.read_text()}
+            "candidate_source": CANDIDATE.read_text(),
+            "negative_control_source": (INCLUDE / "negative_control.hpp").read_text(),
+            "custom_cpp_sample": custom_cpp.SAMPLE, "custom_cpp_max_bytes": custom_cpp.MAX_BYTES}
 
 
 @app.post("/api/baseline")
@@ -73,6 +83,11 @@ def baseline(req: BaselineReq):
 @app.post("/api/optimize")
 def optimize(req: OptimizeReq):
     return orch.optimize(req.target_id, req.purpose, req.workload, req.user_constraint, req.simulate_429)
+
+
+@app.post("/api/custom_cpp")
+def custom_cpp_static(req: CustomCppReq):
+    return custom_cpp.analyze(req.target_id, req.purpose, req.code, req.user_constraint)
 
 
 @app.post("/api/execute")

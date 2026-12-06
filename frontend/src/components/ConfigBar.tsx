@@ -6,6 +6,7 @@ export interface Config {
   purpose: string
   workload: string
   constraint: string
+  customCode: string
   simulate429: boolean
 }
 
@@ -25,6 +26,7 @@ const WORKLOAD_OPTIONS = [
   { v: 'telemetry_3m', l: 'Telemetry 3M' },
   { v: 'telemetry_5m', l: 'Telemetry 5M' },
   { v: 'negative_control', l: 'Sequential Negative Control' },
+  { v: 'custom_cpp_static', l: 'Custom C++ Snippet (Static Analysis — No Execution)' },
   { v: 'invalid_input_test', l: 'Invalid Input Test' },
 ]
 
@@ -63,6 +65,16 @@ export function ConfigBar({ sys, cfg, setCfg, busy, onRun }: {
           </div>
         </div>
       </div>
+      {cfg.workload === 'custom_cpp_static' && (
+        <div className="mt-4">
+          <label className={label} htmlFor="customcpp">
+            C++ snippet <span className="font-mono normal-case tabular-nums">{new TextEncoder().encode(cfg.customCode).length}/{sys?.custom_cpp_max_bytes ?? 8192} bytes</span>
+          </label>
+          <textarea id="customcpp" spellCheck={false} rows={12} value={cfg.customCode} onChange={(e) => set('customCode', e.target.value)}
+            className={`${field} font-mono text-xs leading-5`} />
+          <p className="mt-1 text-xs text-slate-500">Compiled to assembly only (clang -S, 15 s timeout). Never linked or executed.</p>
+        </div>
+      )}
       <div className="mt-4 flex flex-wrap items-end gap-4">
         <div className="min-w-64 flex-1">
           <label className={label} htmlFor="constraint">

@@ -34,13 +34,15 @@ function buildRows(a: string, b: string): Row[] {
 }
 
 const cell = 'whitespace-pre px-2 py-px'
-export function CodeDiff({ baseline, candidate, candidateLabel }: { baseline: string; candidate: string; candidateLabel: string }) {
+export function CodeDiff({ baseline, candidate, candidateLabel, baselineLabel = 'baseline_kernel.hpp (read-only)', title = 'Baseline vs Candidate' }: {
+  baseline: string; candidate: string; candidateLabel: string; baselineLabel?: string; title?: string
+}) {
   const rows = useMemo(() => buildRows(baseline, candidate), [baseline, candidate])
   const same = baseline === candidate
   return (
-    <Card title="Baseline vs Candidate" right={same ? <span className="text-xs text-warn">candidate identical to baseline source</span> : undefined}>
+    <Card title={title} right={same ? <span className="text-xs text-warn">candidate identical to original source</span> : undefined}>
       <div className="grid grid-cols-2 border-b border-line pb-1 text-xs text-slate-400">
-        <span>baseline_kernel.hpp (read-only)</span><span>{candidateLabel}</span>
+        <span>{baselineLabel}</span><span>{candidateLabel}</span>
       </div>
       <div className="max-h-[28rem] overflow-auto font-mono text-xs leading-5">
         <table className="w-full table-fixed border-collapse">

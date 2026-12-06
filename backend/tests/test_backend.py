@@ -108,6 +108,11 @@ def test_negative_control_retains_baseline(monkeypatch):
     assert r["candidate_modified"] is False
 
 
+def test_system_has_negative_control_source():
+    j = client.get("/api/system").json()
+    assert "negative_control" in j["negative_control_source"] and "baseline_kernel" not in j["negative_control_source"]
+
+
 def test_cost_formula():
     assert agnes_client.cost_usd(1_000_000, 1_000_000) == pytest.approx(0.20)
 
@@ -125,10 +130,12 @@ def test_live_agnes_smoke():
 
 
 def test_speed_gate():
-    mk = lambda o, b=1.5: {"ok": True, "median_ms": {"BM_Baseline_AoS": b, "BM_Candidate_OneShot": o, "BM_Candidate_KernelOnly": 0.2}}
-    assert orch._slower(mk(0.9)) is None  # beats baseline, even if a prior hand-tuned kernel was faster
-    assert orch._slower(mk(1.5))
-    assert orch._slower(mk(2.0))
+    mk = lambda o, b=1.5, k=0.2: {"ok": True, "median_ms": {"BM_Baseline_AoS": b, "BM_Candidate_OneShot": o, "BM_Candidate_KernelOnly": k}}
+    assert orch._slower(mk(0.9)) is None
+    assert orch._slower(mk(1.35)) is None  # exactly 0.90x baseline passes
+    assert "1.10x" in orch._slower(mk(1.40))  # ~7% faster: timing noise
+    assert orch._slower(mk(1.5)) and orch._slower(mk(2.0))
+    assert "kernel-only" in orch._slower(mk(0.9, k=1.6))  # kernel-only slower than baseline
     assert orch._slower(None)
     assert orch._code_check("#include <arm_neon.h>") and "forbidden" in orch._code_check("#include <arm_neon.h>")
 
@@ -254,3 +261,58 @@ def test_failures_endpoint():
     assert j["total"] == 2 and j["failures"][0]["summary"] == "s2" and j["counts_by_stage"] == {"verifier": 1, "speed_gate": 1}
     d = client.get("/api/failures?format=download")
     assert "attachment" in d.headers["content-disposition"]
+
+
+# ---------- custom C++ static mode ----------
+from services import custom_cpp as cc
+
+CREQ = {"target_id": "apple_silicon", "purpose": "max_throughput"}
+VEC = ("#include <cstddef>\n#include <cstdint>\nint64_t f(const int32_t* __restrict a, const int32_t* __restrict b, std::size_t n)"
+       "{int64_t s=0; for(std::size_t i=0;i<n;++i) s+=(int64_t)a[i]*b[i]; return s;}\n")
+
+
+@pytest.mark.parametrize("bad", [
+    "#include <fstream>\nint x;", "#include <cstdlib>\nint x;", "int f(){system(\"ls\");}", "int f(){popen(\"a\",\"r\");}",
+    "int f(){fork();}", "int f(){execvp(0,0);}", "int f(){asm(\"nop\");}", "#include <filesystem>\n", '#include "/etc/passwd"\n',
+    "#pragma omp parallel\n", "x" * 9000,
+])
+def test_custom_validation_blocks(bad):
+    assert cc.validate(bad)
+    r = client.post("/api/custom_cpp", json={**CREQ, "code": bad})
+    assert r.status_code == 400 and recs()[0]["stage"] == "input_validation"
+
+
+def test_custom_sample_and_compile_asm_only():
+    assert cc.validate(cc.SAMPLE) is None
+    flags = cc.target_flags(orch.load_profiles()["targets"]["apple_silicon"])
+    r = cc.compile_to_asm(cc.SAMPLE, flags)
+    assert r["ok"] and r["asm_lines"] > 0 and r["remarks"] and not r["vectorized"]
+    assert cc.compile_to_asm(VEC, flags)["vectorized"]
+
+
+def fake_custom(monkeypatch, codes):
+    it = iter(codes)
+    out = lambda c: {"diagnosis": "d", "strategy": "s", "hardware_levers": [], "assumptions": [], "limitations": [], "is_vectorizable": True, "candidate_code": c}
+    use = {"prompt_tokens": 1, "completion_tokens": 1, "approx_cost_usd": 0.0}
+    monkeypatch.setattr(cc, "call_agnes", lambda *a, **k: {"output": out(next(it)), "usage": use})
+
+
+def test_custom_success_after_retry(monkeypatch):
+    fake_custom(monkeypatch, ["this is not c++", VEC])
+    r = client.post("/api/custom_cpp", json={**CREQ, "code": cc.SAMPLE}).json()
+    assert r["outcome"] == "vectorized_static_verified" and r["final_attempt"] == 2 and r["execution_disabled"]
+    assert "Local Execution Disabled" in r["badge"] and r["before_code"] == cc.SAMPLE and r["after_code"] == VEC
+    assert r["after_remarks"] and [a["status"] for a in r["attempts"]] == ["compile_error", "vectorized"]
+    assert recs()[0]["stage"] == "candidate_compile"
+
+
+def test_custom_bounded_failure(monkeypatch):
+    fake_custom(monkeypatch, [cc.SAMPLE] * 3)  # compiles but never vectorizes
+    r = client.post("/api/custom_cpp", json={**CREQ, "code": cc.SAMPLE}).json()
+    assert r["outcome"] == "failed_all_attempts" and len(r["attempts"]) == 3
+
+
+def test_custom_rejects_unsafe_agnes_code(monkeypatch):
+    fake_custom(monkeypatch, ['#include <cstdlib>\nint f(){return 0;}'] * 3)
+    r = client.post("/api/custom_cpp", json={**CREQ, "code": cc.SAMPLE}).json()
+    assert r["outcome"] == "failed_all_attempts" and recs()[0]["error_code"] == "unsafe_agnes_code"

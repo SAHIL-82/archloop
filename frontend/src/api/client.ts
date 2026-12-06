@@ -1,5 +1,5 @@
 import type {
-  BaselineResp, ExecuteResp, FailuresResp, RejectResp, Run, SystemInfo,
+  BaselineResp, CustomCppResp, ExecuteResp, FailuresResp, RejectResp, Run, SystemInfo,
 } from './types'
 
 export const API_BASE = 'http://127.0.0.1:8000'
@@ -55,6 +55,8 @@ export const api = {
   baseline: (s: Selection) => request<BaselineResp>('POST', '/api/baseline', s),
   optimize: (s: Selection & { user_constraint?: string; simulate_429: boolean }) =>
     request<Run>('POST', '/api/optimize', s),
+  customCpp: (s: { target_id: string; purpose: string; code: string; user_constraint?: string }) =>
+    request<CustomCppResp>('POST', '/api/custom_cpp', s),
   execute: (workload: string, threshold: number) =>
     request<ExecuteResp>('POST', '/api/execute', { workload, threshold }),
   reject: (run_id: string | null, reason: string | null) =>

@@ -20,7 +20,9 @@
 
 # HANDOFF: demo defaults
 - `engine/include/candidate_kernel.hpp` is committed as a naive baseline-equivalent stub; Agnes optimizes from scratch. Reset anytime: `cp backend/config/candidate_stub.hpp engine/include/candidate_kernel.hpp`
-- Mode 1 speed gate: candidate one-shot median must be < AoS baseline median (no comparison to any prior candidate).
+- Mode 1 speed gate: candidate one-shot median must be <= AoS baseline median * 0.90 (>= 1.10x, rules out timing noise) AND kernel-only median <= AoS baseline median (no comparison to any prior candidate).
+- `/api/system` also returns `negative_control_source` (UI shows it in the left diff pane for the negative-control workload), `custom_cpp_sample`, `custom_cpp_max_bytes`.
+- Agnes `diagnosis`/`strategy` are prompted to be 2-3 technical sentences, no meta-commentary.
 - `benchmarks/history.json` is runtime state (gitignored).
 
 # HANDOFF: failure recording
@@ -37,3 +39,11 @@
 4. Lint: `cd frontend && npm run lint`
 5. Backend must be running at http://127.0.0.1:8000 (see /backend handoff); API base is set in `frontend/src/api/client.ts`
 6. Workload "Invalid Input Test" intentionally sends an invalid workload to exercise the 400 + `input_validation` failure path
+
+# HANDOFF: custom C++ static mode (`custom_cpp_static`)
+- `POST /api/custom_cpp {target_id, purpose, code, user_constraint?}` (backend/services/custom_cpp.py). Not a `/api/optimize` workload.
+- Validation (-> 400 + `input_validation` log): <= 8 KB; blocks system/popen/fork/exec*/asm/filesystem/fstream/cstdlib, #pragma/#embed, quoted or non-allowlisted #includes (allowlist: cstdint cstddef cmath algorithm numeric vector array cstring limits type_traits). Agnes output is re-validated the same way.
+- Compiles ONLY via `clang++ -std=c++17 <target flags> -S -Rpass*=loop-vectorize` (15s timeout, temp dir). Never linked, never executed.
+- Up to 3 Agnes attempts; retries on compile error or no vectorized loop. Returns before/after code + remarks, `badge`, `execution_disabled: true`.
+- UI: Approve & Run Full Dataset is permanently disabled in this mode (tooltip: arbitrary C++ execution needs OS/microVM sandboxing).
+- Not a security sandbox: the validator is a blocklist and clang parses untrusted input; treat as best-effort until run in a container/microVM.

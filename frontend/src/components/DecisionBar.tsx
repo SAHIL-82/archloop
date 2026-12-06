@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Card } from './ui/ui'
 
-export function DecisionBar({ canApprove, canRevise, canReject, busy, onApprove, onRevise, onReject }: {
-  canApprove: boolean; canRevise: boolean; canReject: boolean; busy: boolean
+export function DecisionBar({ approveDisabledReason, canApprove, canRevise, canReject, busy, onApprove, onRevise, onReject }: {
+  approveDisabledReason?: string; canApprove: boolean; canRevise: boolean; canReject: boolean; busy: boolean
   onApprove: (threshold: number) => void; onRevise: () => void; onReject: (reason: string) => void
 }) {
   const [threshold, setThreshold] = useState('0')
@@ -18,8 +18,8 @@ export function DecisionBar({ canApprove, canRevise, canReject, busy, onApprove,
           <input id="thr" inputMode="numeric" value={threshold} onChange={(e) => setThreshold(e.target.value)}
             className={`w-32 rounded border bg-bg px-3 py-2 font-mono text-sm tabular-nums outline-none ${tOk ? 'border-line focus:border-accent' : 'border-accent'}`} />
         </div>
-        <button className={`${btn} bg-pass text-black`} disabled={!canApprove || busy || !tOk} onClick={() => onApprove(t)}
-          title={canApprove ? '' : 'Enabled only for a verified candidate'}>
+        <button className={`${btn} bg-pass text-black`} disabled={!canApprove || busy || !tOk || !!approveDisabledReason} onClick={() => onApprove(t)}
+          title={approveDisabledReason ?? (canApprove ? '' : 'Enabled only for a verified candidate')}>
           Approve &amp; Run Full Dataset
         </button>
         <button className={`${btn} border border-warn text-warn`} disabled={!canRevise || busy} onClick={onRevise}

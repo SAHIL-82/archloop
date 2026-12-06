@@ -25,6 +25,24 @@ export interface SystemInfo {
   target_modes: Record<string, 1 | 2>
   baseline_source: string
   candidate_source: string
+  negative_control_source: string
+  custom_cpp_sample: string
+  custom_cpp_max_bytes: number
+}
+export interface CustomCppResp {
+  run_id: string
+  badge: string
+  execution_disabled: boolean
+  outcome: string
+  before_code: string
+  after_code: string | null
+  before_remarks: Remark[]
+  after_remarks: Remark[]
+  attempts: { attempt: number; status?: string; error?: string; usage?: Usage }[]
+  agnes: AgnesOut | null
+  flags: string[]
+  final_attempt?: number
+  error?: string
 }
 export interface Remark { file: string; line: number; kind: 'vectorized' | 'missed' | 'analysis'; message: string }
 export interface RemarksResult {

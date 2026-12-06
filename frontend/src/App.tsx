@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, toApiError } from './api/client'
-import type { BaselineResp, Bench, ExecuteResp, FailuresResp, Run, SystemInfo } from './api/types'
+import type { BaselineResp, CustomCppResp, Bench, ExecuteResp, FailuresResp, Run, SystemInfo } from './api/types'
 import { AgnesPanel } from './components/AgnesPanel'
 import { AttemptTrace } from './components/AttemptTrace'
 import { BenchmarkTable } from './components/BenchmarkTable'
@@ -28,10 +28,11 @@ const OUTCOME_NOTE: Record<string, string> = {
 
 export default function App() {
   const [sys, setSys] = useState<SystemInfo | null>(null)
-  const [cfg, setCfg] = useState<Config>({ target_id: 'apple_silicon', purpose: 'max_throughput', workload: 'telemetry_1m', constraint: '', simulate429: false })
+  const [cfg, setCfg] = useState<Config>({ target_id: 'apple_silicon', purpose: 'max_throughput', workload: 'telemetry_1m', constraint: '', customCode: '', simulate429: false })
   const [phase, setPhase] = useState<Phase>('idle')
   const [baseline, setBaseline] = useState<BaselineResp | null>(null)
   const [run, setRun] = useState<Run | null>(null)
+  const [custom, setCustom] = useState<CustomCppResp | null>(null)
   const [exec, setExec] = useState<ExecuteResp | null>(null)
   const [rejected, setRejected] = useState(false)
   const [failures, setFailures] = useState<FailuresResp | null>(null)
@@ -52,6 +53,7 @@ export default function App() {
       const s = await api.system()
       setSys(s)
       setCfg((c) => {
+        if (!c.customCode) c = { ...c, customCode: s.custom_cpp_sample }
         const t = s.targets[c.target_id] ? c.target_id : Object.keys(s.targets)[0]
         const p = s.purposes[c.purpose] ? c.purpose : Object.keys(s.purposes)[0]
         return { ...c, target_id: t, purpose: p }
@@ -81,7 +83,20 @@ export default function App() {
 
   async function analyze(constraint: string) {
     clearBanners()
-    setRun(null); setExec(null); setBaseline(null); setRejected(false)
+    setRun(null); setExec(null); setBaseline(null); setRejected(false); setCustom(null)
+    if (cfg.workload === 'custom_cpp_static') {
+      setPhase('optimizing')
+      try {
+        const r = await api.customCpp({ target_id: cfg.target_id, purpose: cfg.purpose, code: cfg.customCode, user_constraint: constraint.trim() || undefined })
+        setCustom(r)
+        if (r.outcome !== 'vectorized_static_verified') {
+          pushBanner({ title: `Run ended: ${r.outcome}`, message: 'No verified vectorized rewrite; original snippet retained.', raw: r.error }, 'warn')
+        }
+      } catch (e) {
+        pushBanner(bannerFromError('Custom C++ analysis failed', toApiError(e, 'POST /api/custom_cpp')))
+      }
+      setPhase('done'); void loadFailures(); return
+    }
     const sel = { target_id: cfg.target_id, purpose: cfg.purpose, workload: cfg.workload }
     setPhase('baseline')
     try {
@@ -155,6 +170,8 @@ export default function App() {
     benchSource = 'pre-optimization: currently installed candidate'
   }
 
+  const isCustom = cfg.workload === 'custom_cpp_static'
+  const isNeg = cfg.workload === 'negative_control'
   const candidateText = run?.candidate_code ?? sys?.candidate_source ?? ''
   const hasRun = phase !== 'idle'
 
@@ -170,11 +187,25 @@ export default function App() {
         )}
         <ConfigBar sys={sys} cfg={cfg} setCfg={setCfg} busy={busy} onRun={() => void analyze(cfg.constraint)} />
         <Stepper steps={steps} elapsed={elapsed} />
-        {hasRun && (
+        {hasRun && isCustom && custom && (
+          <>
+            <div className="rounded-lg border border-pass/40 bg-pass/10 px-4 py-3 text-sm font-semibold text-pass">{custom.badge}</div>
+            <CodeDiff title="Before vs After (C++ snippet)" baseline={custom.before_code} candidate={custom.after_code ?? custom.before_code}
+              baselineLabel="your snippet (original)" candidateLabel={custom.after_code ? `Agnes rewrite${custom.outcome === 'vectorized_static_verified' ? ' (vectorized)' : ' (NOT verified)'}` : 'no rewrite'} />
+            <div className="grid gap-4 lg:grid-cols-2">
+              <AgnesPanel agnes={custom.agnes} />
+              <RemarksPanel before={custom.before_remarks} after={custom.after_code ? custom.after_remarks : null} />
+            </div>
+            <DecisionBar approveDisabledReason="Disabled: executing arbitrary user-provided C++ requires OS/microVM sandboxing, which this build does not have. Custom mode is static analysis only (Clang remarks)."
+              canApprove={false} canRevise={cfg.constraint.trim().length > 0} canReject={false} busy={busy}
+              onApprove={() => {}} onRevise={() => void analyze(cfg.constraint)} onReject={() => {}} />
+          </>
+        )}
+        {hasRun && !isCustom && (
           <>
             <Card title="Review & Evidence"><TrustBadge trust={trust} /></Card>
             {sys && (
-              <CodeDiff baseline={sys.baseline_source} candidate={candidateText}
+              <CodeDiff baseline={isNeg ? sys.negative_control_source : sys.baseline_source} baselineLabel={isNeg ? 'negative_control.hpp (read-only)' : undefined} candidate={candidateText}
                 candidateLabel={run?.candidate_code ? 'candidate_kernel.hpp (Agnes proposal)' : 'candidate_kernel.hpp (installed)'} />
             )}
             <div className="grid gap-4 lg:grid-cols-2">

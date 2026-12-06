@@ -154,13 +154,21 @@ def _code_check(code: str):
     return None
 
 
+MIN_SPEEDUP_RATIO = 0.90  # one-shot must be <= 90% of baseline (>= 1.10x) to rule out timing noise
+
+
 def _slower(new):
-    """Mode 1 speed gate: candidate one-shot median must beat the AoS baseline median. Returns a message if not."""
+    """Mode 1 speed gate. Returns a message if the candidate is not convincingly faster than the AoS baseline:
+    one-shot median must be <= baseline * 0.90 AND kernel-only median must be <= baseline."""
     if not new or not new.get("ok"):
         return "benchmark failed"
     m = new["median_ms"]
-    if m["BM_Candidate_OneShot"] >= m["BM_Baseline_AoS"]:
-        return f"one-shot {m['BM_Candidate_OneShot']} ms is not faster than baseline AoS {m['BM_Baseline_AoS']} ms."
+    base, one, ker = m["BM_Baseline_AoS"], m["BM_Candidate_OneShot"], m.get("BM_Candidate_KernelOnly")
+    if one > base * MIN_SPEEDUP_RATIO:
+        return (f"one-shot {one} ms is not at least 1.10x faster than baseline AoS {base} ms "
+                f"(needs <= {round(base * MIN_SPEEDUP_RATIO, 4)} ms; smaller gains are timing noise).")
+    if ker is None or ker > base:
+        return f"kernel-only {ker} ms is slower than baseline AoS {base} ms."
     return None
 
 

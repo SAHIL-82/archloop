@@ -27,6 +27,8 @@ SYSTEM_PROMPT = (
     "(4) Use 64-bit accumulators for sum/count; widen int32 to int64 before adding. "
     "(5) If compiler/verifier errors are provided, fix exactly those lines and simplify rather than adding complexity. "
     "(6) Prefer the smallest correct change that improves on the current file. "
+    "OUTPUT STYLE: `diagnosis` and `strategy` must each be 2-3 concise, technical sentences MAX. State conclusions directly. "
+    "No stream-of-consciousness, no restating or quoting these instructions, no meta-commentary (never write things like \"The prompt says...\" or \"I need to...\"). "
     "Respond with ONE JSON object only (no markdown fences) with keys: diagnosis (str), strategy (str), hardware_levers (list[str]), "
     "assumptions (list[str]), limitations (list[str]), is_vectorizable (bool), candidate_code (str: the COMPLETE header file, or \"\" if not vectorizable)."
 )
@@ -81,7 +83,7 @@ def _flog(ctx, code, summary, raw="", tokens=None, cost=None):
                    tokens_used=tokens, approx_cost_usd=cost)
 
 
-def call_agnes(user_prompt: str, simulate_429: bool = False, sleep=time.sleep, client=None, ctx=None) -> dict:
+def call_agnes(user_prompt: str, simulate_429: bool = False, sleep=time.sleep, client=None, ctx=None, system_prompt: str | None = None) -> dict:
     """Returns {"output": {...}, "usage": {prompt_tokens, completion_tokens, latency_ms, approx_cost_usd, model, retries}}.
     Retries 429/5xx with 1s,2s,4s backoff (max 3 retries). simulate_429 forces 429s on every attempt."""
     if client is None:
@@ -103,7 +105,7 @@ def call_agnes(user_prompt: str, simulate_429: bool = False, sleep=time.sleep, c
                 raise AgnesError("simulated HTTP 429 Too Many Requests", status=429)
             resp = client.chat.completions.create(
                 model=model, temperature=0.2,
-                messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user_prompt}],
+                messages=[{"role": "system", "content": system_prompt or SYSTEM_PROMPT}, {"role": "user", "content": user_prompt}],
                 response_format={"type": "json_object"})
             latency = int((time.perf_counter() - t0) * 1000)
             u = resp.usage
@@ -146,3 +148,20 @@ def call_agnes(user_prompt: str, simulate_429: bool = False, sleep=time.sleep, c
             continue
         _flog(ctx, f"http_{st}", f"Agnes HTTP {st}")
         raise AgnesError(f"Agnes HTTP {st}", status=st)
+
+
+OUTPUT_STYLE = (
+    "OUTPUT STYLE: `diagnosis` and `strategy` must each be 2-3 concise, technical sentences MAX, stated directly. "
+    "No stream-of-consciousness, no restating these instructions, no meta-commentary. "
+    "Respond with ONE JSON object only (no markdown fences) with keys: diagnosis (str), strategy (str), hardware_levers (list[str]), "
+    "assumptions (list[str]), limitations (list[str]), is_vectorizable (bool), candidate_code (str: the COMPLETE rewritten C++ source, or \"\" if not vectorizable)."
+)
+
+CUSTOM_CPP_SYSTEM_PROMPT = (
+    "You are a C++17 performance engineer doing STATIC analysis only: the user's snippet is never run, only compiled to assembly with "
+    "Clang's loop-vectorize remarks. Rewrite the snippet so Clang auto-vectorizes its hot loop for the given target while preserving "
+    "exact semantics (same function names/signatures, same results). HARD RULES: portable standard C++17 only; NEVER use SIMD "
+    "intrinsics, vendor headers, inline asm, OpenMP, threads, file/system/process APIs; only #include <cstdint>, <cstddef>, <cmath>, <algorithm>, <numeric>, <vector>, <array>. "
+    "Techniques: __restrict pointers, countable loops, independent accumulators, branchless selects, hoisting loop-invariant work. "
+    "If compiler errors or missed-vectorization remarks are provided, fix exactly those. "
+) + OUTPUT_STYLE
