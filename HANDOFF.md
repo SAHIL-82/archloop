@@ -1,0 +1,11 @@
+# HANDOFF: /engine (C++17, Release, -O3 -march=native)
+1. Configure: `cmake -S engine -B engine/build -DCMAKE_BUILD_TYPE=Release`
+2. Build: `cmake --build engine/build`
+3. Dataset: `./engine/build/dataset_gen datasets/telemetry_1m.bin 1000000 42` (n in 1M..5M; .bin is gitignored)
+4. Verify (run from repo root, exit 0 = all 7 pass): `./engine/build/verifier`
+5. Bench: `./engine/build/bench_runner --benchmark_repetitions=5 --benchmark_report_aggregates_only=true --benchmark_format=json`
+6. Bench dataset override: `ARCHLOOP_DATASET=path.bin` (default `datasets/telemetry_1m.bin`)
+7. Execute: `./engine/build/executor <baseline|candidate> datasets/telemetry_1m.bin <threshold>` -> JSON valid_count, sum_readings, max_reading, wall_ms
+8. Filter rule: `valid != 0 && reading > threshold`; sum is int64; max is INT32_MIN if none pass
+9. Agnes may ONLY edit `engine/include/candidate_kernel.hpp` (entry points: `run_candidate_oneshot`, `run_candidate_soa`)
+10. Baseline (1M, median): AoS 1.53 ms, one-shot 0.67 ms (2.27x), kernel-only 0.24 ms (6.45x)
