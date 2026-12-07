@@ -66,10 +66,20 @@ def check_remarks(kernel: str, flags: list[str], emit_asm: bool = False, include
         }
 
 
+def _remove_outputs(targets):
+    """Delete these targets' objects and binaries so they always recompile: make 3.81 (macOS) compares
+    mtimes at 1s resolution and would keep a stale binary after a quick rewrite of candidate_kernel.hpp."""
+    for t in targets:
+        for obj in (BUILD / "CMakeFiles" / f"{t}.dir").rglob("*.o"):
+            obj.unlink(missing_ok=True)
+        (BUILD / t).unlink(missing_ok=True)
+
+
 def native_build(targets=("verifier", "bench_runner", "executor")) -> dict:
     """Mode 1: (re)configure + build engine in Release via CMake."""
     rc, out, err = _run(["cmake", "-S", str(ENGINE), "-B", str(BUILD), "-DCMAKE_BUILD_TYPE=Release"], timeout=300)
     if rc == 0:
+        _remove_outputs(targets)
         rc, out2, err2 = _run(["cmake", "--build", str(BUILD), "--target", *targets, "-j"], timeout=600)
         out, err = out + out2, err + err2
     errs = "\n".join(l for l in (out + err).splitlines() if "error" in l.lower() or "Error" in l)[:4000]

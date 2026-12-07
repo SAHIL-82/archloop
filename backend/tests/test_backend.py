@@ -142,6 +142,7 @@ def test_speed_gate():
 
 # ---------- failure log ----------
 import json
+import os
 from services import failure_logger as fl
 
 STUB = (ROOT / "backend/config/candidate_stub.hpp").read_text()
@@ -452,3 +453,38 @@ def test_real_llvm_mca_if_installed():
     r = cc.compile_to_asm(cc.SAMPLE, flags)
     m = am.compute(r["asm"], r["remarks"], "apple_silicon")["mca"]
     assert m and m["total_cycles"] > 0 and m["ipc"] > 0 and m["block_rthroughput"] > 0
+
+
+# ---------- stale build + Mode 1 safety gate ----------
+def test_no_stale_binary_on_back_to_back_rewrite(clean_candidate):
+    broken = STUB.replace("> threshold", ">= threshold")
+    cr.ensure_dataset("telemetry_1m")
+    for _ in range(3):
+        orch.CANDIDATE.write_text(STUB)
+        assert cr.native_build(("verifier",))["ok"]
+        assert cr.run_verifier()["ok"]
+        built = next((cr.BUILD / "CMakeFiles" / "verifier.dir").rglob("*.o")).stat().st_mtime_ns
+        orch.CANDIDATE.write_text(broken)
+        os.utime(orch.CANDIDATE, ns=(built, built))  # rewrite lands in the same instant as the last build
+        assert cr.native_build(("verifier",))["ok"]
+        assert not cr.run_verifier()["ok"]
+
+
+@pytest.mark.parametrize("snippet", [
+    'inline void f() { system("id"); }', 'inline void f() { popen("id", "r"); }', "inline void f() { fork(); }",
+    'inline void f() { execv("a", nullptr); }', "#include <fstream>", 'inline void f() { asm("nop"); }',
+    "#include <sys/socket.h>", "inline void f() { socket(2, 1, 0); }",
+    "int a = 1'0; const char* s = \"'/*\"; inline void f() { system(s); } //*/",
+])
+def test_safety_gate_rejects_before_write(monkeypatch, clean_candidate, snippet):
+    orch.CANDIDATE.write_text(STUB)
+    fake_agnes(monkeypatch, STUB + "\n" + snippet)
+    client.post("/api/optimize", json=REQ)
+    assert recs()[0]["stage"] == "safety_gate"
+    assert orch.CANDIDATE.read_text() == STUB
+
+
+def test_safety_gate_allows_stub_and_comments():
+    from services.safety import check_kernel
+    assert check_kernel(STUB) is None
+    assert check_kernel(STUB + "\n// the system will connect and execute\n/* fork */") is None

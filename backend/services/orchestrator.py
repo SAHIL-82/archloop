@@ -10,6 +10,7 @@ from . import clang_runner as cr
 from . import failure_logger as fl
 from .agnes_client import AgnesError, call_agnes
 from .hw_probe import probe
+from .safety import check_kernel
 from .paths import CANDIDATE, DATASETS, HISTORY, INCLUDE, PROFILES, ROOT
 
 STUB = ROOT / "backend" / "config" / "candidate_stub.hpp"
@@ -256,6 +257,12 @@ def _optimize(profile, purp, workload, constraint, simulate_429, run_id):
                 att.update(status="rejected", error="empty candidate_code")
                 fail("agnes_api", "empty_candidate_code", "Agnes returned is_vectorizable=true with empty code", "", attempt, use)
                 errors = "candidate_code was empty; return the COMPLETE header."
+                continue
+            unsafe = check_kernel(out["candidate_code"])
+            if unsafe:  # rejected before it is written to disk or compiled
+                att.update(status="rejected", error=unsafe)
+                fail("safety_gate", "unsafe_pattern", unsafe, out["candidate_code"][:3000], attempt, use)
+                errors = unsafe + ": the kernel must be pure computation (no process, file, network or asm access)."
                 continue
             bad = _code_check(out["candidate_code"])
             if bad:

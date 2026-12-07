@@ -4,7 +4,7 @@ import type { FailuresResp } from '../api/types'
 import { downloadJson, fmtTime, fmtUsd } from '../lib/format'
 import { Badge, bannerFromError, ErrorBanner, type BannerInfo, Mono } from './ui/ui'
 
-export const BASE_STAGES = ['input_validation', 'agnes_api', 'intrinsics_gate', 'candidate_compile', 'verifier', 'speed_gate', 'negative_control', 'human_reject']
+export const BASE_STAGES = ['input_validation', 'agnes_api', 'safety_gate', 'intrinsics_gate', 'candidate_compile', 'verifier', 'speed_gate', 'negative_control', 'human_reject']
 
 export function FailureLog({ data, onClose, onRefresh }: { data: FailuresResp | null; onClose: () => void; onRefresh: () => void }) {
   const [filter, setFilter] = useState<string | null>(null)

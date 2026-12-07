@@ -8,7 +8,7 @@ from pathlib import Path
 from .paths import ROOT
 
 DEFAULT_PATH = ROOT / "benchmarks" / "failures.jsonl"
-STAGES = ("input_validation", "baseline_compile", "agnes_api", "intrinsics_gate", "candidate_compile", "verifier",
+STAGES = ("input_validation", "baseline_compile", "agnes_api", "safety_gate", "intrinsics_gate", "candidate_compile", "verifier",
           "speed_gate", "negative_control", "execute", "human_reject", "internal_error")
 _lock = threading.Lock()
 MAX_RAW = 8000

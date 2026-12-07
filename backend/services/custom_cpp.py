@@ -11,6 +11,7 @@ from . import failure_logger as fl
 from .agnes_client import CUSTOM_CPP_SYSTEM_PROMPT, AgnesError, call_agnes
 from .orchestrator import InvalidInput, MAX_ATTEMPTS, _invalid, mode_for, resolve_selection
 from .hw_probe import probe
+from .safety import find_blocked
 
 MAX_BYTES = 8 * 1024
 ASM_NOTE = ("Static assembly metrics are estimates that assume L1 cache hits and an idealized pipeline; they do not replace "
@@ -38,13 +39,7 @@ int64_t sum_above(const Sample* s, std::size_t n, int32_t threshold, int64_t* co
 }
 """
 
-_BLOCKED = [
-    (r"\b(system|popen|pclose|fork|vfork|posix_spawn\w*|exec\w*|dlopen|dlsym|fopen|ifstream|ofstream|getenv|syscall)\b", "process/system/file call"),
-    (r"\b(asm|__asm__|__asm|_asm)\b", "inline assembly"),
-    (r"\bfilesystem\b|\bfstream\b|\bcstdlib\b|\bstdlib\.h\b", "filesystem/cstdlib"),
-    (r"#\s*(pragma|embed|import|include_next|warning|error)\b", "unsafe preprocessor directive"),
-    (r"__has_include|\.incbin|\bincbin\b", "file-reading construct"),
-]
+_BLOCKED_DIRECTIVES = r"#\s*(pragma|embed|import|include_next|warning|error)\b"
 
 
 def validate(code) -> str | None:
@@ -53,10 +48,12 @@ def validate(code) -> str | None:
         return "code must be a non-empty string"
     if len(code.encode("utf-8", "replace")) > MAX_BYTES:
         return f"code exceeds {MAX_BYTES} bytes"
-    for pat, why in _BLOCKED:
-        m = re.search(pat, code)
-        if m:
-            return f"blocked pattern '{m.group(0)}' ({why})"
+    bad = find_blocked(code)
+    if bad:
+        return bad
+    m = re.search(_BLOCKED_DIRECTIVES, code)
+    if m:
+        return f"blocked pattern '{m.group(0)}' (unsafe preprocessor directive)"
     for m in re.finditer(r"^\s*#\s*include\s*(.*)$", code, re.M):
         arg = m.group(1).strip()
         hm = re.fullmatch(r"<([\w./]+)>", arg)
