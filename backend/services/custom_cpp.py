@@ -91,13 +91,26 @@ _DRIFT_TEXT = re.compile(
     r"|(drop|remov|ignor|eliminat)\w*\s+(the\s+)?(early[- ]exit|break|condition|parameter|argument|limit|threshold)|early[- ]exit\s+(is\s+)?(removed|dropped|eliminated))", re.I)
 
 
+# A negator shortly before a match, in the same clause, turns it into an assurance ("without changing the result").
+_NEGATED = re.compile(r"(\b(without|not|never|no|nor|neither|nothing|avoid\w*|rather than|instead of)\b|n['\u2019]t\b)(\s+[\w-]+){0,3}\s*$", re.I)
+_CLAUSE = re.compile(r"[.;:,!?()\n]|\b(?:but|however|and|so|which|although|though|because)\b", re.I)
+
+
+def _claims_drift(text: str):
+    """First match that is not negated, or None."""
+    for m in _DRIFT_TEXT.finditer(text):
+        if not _NEGATED.search(_CLAUSE.split(text[:m.start()])[-1]):
+            return m
+    return None
+
+
 def semantic_drift(original: dict, new: dict, new_code: str, agnes: dict) -> list[str]:
     """Reasons the rewrite may not preserve semantics (empty list = none detected). Heuristic, not a proof."""
     reasons = [f"parameter '{p}' is unused in the rewrite but used in the original"
                for p in new["unused_params"] if p not in original["unused_params"]]
-    prose = " ".join([agnes.get("diagnosis", ""), agnes.get("strategy", "")] + list(agnes.get("assumptions", [])) + list(agnes.get("limitations", []))
+    prose = ". ".join([agnes.get("diagnosis", ""), agnes.get("strategy", "")] + list(agnes.get("assumptions", [])) + list(agnes.get("limitations", []))
                      + re.findall(r"//[^\n]*|/\*.*?\*/", new_code, re.S))
-    m = _DRIFT_TEXT.search(prose)
+    m = _claims_drift(prose)
     if m:
         reasons.append(f"Agnes text/comments indicate a semantic change: '{m.group(0)}'")
     return reasons

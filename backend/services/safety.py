@@ -9,12 +9,19 @@ BLOCKED = [
     (r"__has_include|\.incbin|\bincbin\b", "file-reading construct"),
 ]
 
+# Mode 1 only: the kernel shares a process with the verifier, so it must not print or end the process.
+# A blocklist can be bypassed; real isolation needs an out-of-process or microVM sandbox.
+KERNEL_BLOCKED = [
+    (r"\b(exit|_exit|_Exit|quick_exit|abort|__builtin_trap)\b", "process termination"),
+    (r"\b(\w*printf|puts|fputs|putchar|fwrite|cout|cerr|cstdio|iostream)\b|\bstdio\.h\b", "console output"),
+]
+
 # Numbers (digit separators) and literals are matched so a "/*" inside them is not mistaken for a comment.
 _TOKEN = re.compile(r"""\b\d[\w']*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|(?P<comment>//[^\n]*|/\*.*?\*/)""", re.S)
 
 
-def find_blocked(code: str) -> str | None:
-    for pat, why in BLOCKED:
+def find_blocked(code: str, patterns=BLOCKED) -> str | None:
+    for pat, why in patterns:
         m = re.search(pat, code)
         if m:
             return f"blocked pattern '{m.group(0)}' ({why})"
@@ -26,4 +33,4 @@ def check_kernel(code: str) -> str | None:
     code = code.replace("\\\n", "")
     if re.search(r'R"|%:|##', code):
         return "blocked construct (raw string, digraph or token pasting)"
-    return find_blocked(_TOKEN.sub(lambda m: " " if m["comment"] else m[0], code))
+    return find_blocked(_TOKEN.sub(lambda m: " " if m["comment"] else m[0], code), BLOCKED + KERNEL_BLOCKED)

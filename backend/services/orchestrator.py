@@ -80,7 +80,21 @@ def _invalid(e, **ctx):
     return e
 
 
+class Busy(Exception):
+    """Another run holds the build lock (HTTP 409)."""
+
+
 def baseline(target_id, purpose, workload) -> dict:
+    # Rebuilding deletes the engine binaries, so it must never overlap an optimize/execute/reject.
+    if not _lock.acquire(blocking=False):
+        raise Busy("another run is active; try again when it finishes")
+    try:
+        return _baseline(target_id, purpose, workload)
+    finally:
+        _lock.release()
+
+
+def _baseline(target_id, purpose, workload) -> dict:
     ctx = dict(run_id=uuid.uuid4().hex[:12], workload=workload, target_id=target_id, purpose=purpose)
     try:
         profile, _ = resolve_selection(target_id, purpose, workload)
@@ -283,7 +297,7 @@ def _optimize(profile, purp, workload, constraint, simulate_429, run_id):
                 source = out["candidate_code"]
                 continue
             att["stage"] = "verify"
-            v = cr.run_verifier()
+            v = cr.run_verifier(DATASETS / f"{workload}.bin")
             att["verifier"] = v["report"]
             if not v["ok"]:
                 att.update(status="verifier_failed", error=(json.dumps(v["report"]) if v["report"] else v["stderr"] or v["stdout"]))

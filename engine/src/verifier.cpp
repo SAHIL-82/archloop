@@ -55,6 +55,14 @@ int main() {
         res.push_back({"f_sum_overflow_64bit", ok});
     }
     {
+        // Any nonzero `valid` counts, not just 1.
+        auto d = make(1023, -500, 1, true);
+        const std::uint32_t flags[4] = {0u, 2u, 255u, 0x80000000u};
+        for (std::size_t i = 0; i < d.size(); ++i) d[i].valid = flags[i % 4];
+        bool ok = same(d, -1000) && same(d, 0);
+        res.push_back({"h_nonunit_valid", ok});
+    }
+    {
         const char* env = std::getenv("ARCHLOOP_DATASET");
         std::string path = env ? env : "datasets/telemetry_1m.bin";
         bool ok = false;

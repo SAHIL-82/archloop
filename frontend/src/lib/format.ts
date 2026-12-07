@@ -3,7 +3,7 @@ const num = (v: number | null | undefined) => (typeof v === 'number' && Number.i
 
 export const fmtMs = (v?: number | null) => (num(v) === null ? DASH : `${v!.toFixed(2)} ms`)
 export const fmtX = (v?: number | null) => (num(v) === null ? DASH : `${v!.toFixed(2)}x`)
-export const fmtGBs = (v?: number | null) => (num(v) === null ? DASH : `${v!.toFixed(2)} GB/s`)
+export const fmtMrps = (v?: number | null) => (num(v) === null ? DASH : `${Math.round(v!).toLocaleString('en-US')} M rec/s`)
 export const fmtUsd = (v?: number | null) =>
   num(v) === null ? DASH : `$${v! < 0.01 ? v!.toFixed(6) : v!.toFixed(4)}`
 export const fmtInt = (v?: number | null) => (num(v) === null ? DASH : v!.toLocaleString('en-US'))
@@ -13,13 +13,10 @@ export const fmtMB = (bytes: number) => `${Math.round(bytes / 1e6)} MB`
 export const WORKLOAD_N: Record<string, number> = {
   telemetry_1m: 1_000_000, telemetry_3m: 3_000_000, telemetry_5m: 5_000_000,
 }
-export const REC_BYTES_AOS = 24 // sizeof(TelemetryRecord)
-export const REC_BYTES_SOA = 8 // int32 reading + int32 valid
-
-/** GB/s = bytes streamed / median seconds. Returns null if inputs are missing. */
-export function gbps(n: number | undefined, bytesPerRec: number, ms: number | undefined): number | null {
+/** Million records per second for one pass over n records; null if inputs are missing. */
+export function mrps(n: number | undefined, ms: number | undefined): number | null {
   if (!n || !ms || ms <= 0) return null
-  return (n * bytesPerRec) / (ms / 1000) / 1e9
+  return n / ms / 1000
 }
 
 export function downloadJson(name: string, data: unknown) {

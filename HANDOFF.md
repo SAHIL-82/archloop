@@ -2,7 +2,7 @@
 1. Configure: `cmake -S engine -B engine/build -DCMAKE_BUILD_TYPE=Release`
 2. Build: `cmake --build engine/build`
 3. Dataset: `./engine/build/dataset_gen datasets/telemetry_1m.bin 1000000 42` (n in 1M..5M; .bin is gitignored)
-4. Verify (run from repo root, exit 0 = all 7 pass): `./engine/build/verifier`
+4. Verify (run from repo root, exit 0 = all 8 pass; `ARCHLOOP_DATASET` selects the dataset): `./engine/build/verifier`
 5. Bench: `./engine/build/bench_runner --benchmark_repetitions=5 --benchmark_report_aggregates_only=true --benchmark_format=json`
 6. Bench dataset override: `ARCHLOOP_DATASET=path.bin` (default `datasets/telemetry_1m.bin`)
 7. Execute: `./engine/build/executor <baseline|candidate> datasets/telemetry_1m.bin <threshold>` -> JSON valid_count, sum_readings, max_reading, wall_ms

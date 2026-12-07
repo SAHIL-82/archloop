@@ -45,6 +45,9 @@ export default function App() {
   const [logOpen, setLogOpen] = useState(false)
   const [banners, setBanners] = useState<(BannerInfo & { id: number; tone?: 'warn' })[]>([])
   const [elapsed, setElapsed] = useState<number | null>(null)
+  // The selection that produced the results on screen; the dropdowns may have moved on since.
+  const [ran, setRan] = useState<{ target_id: string; purpose: string; workload: string } | null>(null)
+  const [resetting, setResetting] = useState(false)
   const bid = useRef(0)
 
   const pushBanner = useCallback((b: BannerInfo, tone?: 'warn') => setBanners((x) => [...x, { ...b, id: ++bid.current, tone }]), [])
@@ -85,11 +88,12 @@ export default function App() {
     return () => { clearInterval(t); setElapsed(null) }
   }, [phase])
 
-  const busy = phase === 'baseline' || phase === 'optimizing' || phase === 'executing'
+  const busy = resetting || phase === 'baseline' || phase === 'optimizing' || phase === 'executing'
 
   async function analyze(constraint: string) {
     clearBanners()
     setRun(null); setExec(null); setBaseline(null); setRejected(false); setCustom(null)
+    setRan({ target_id: cfg.target_id, purpose: cfg.purpose, workload: cfg.workload })
     if (cfg.workload === 'custom_cpp_static') {
       setPhase('optimizing')
       try {
@@ -113,12 +117,13 @@ export default function App() {
       if (b.timing && !b.timing.ok) pushBanner({ title: 'Baseline benchmark failed', message: b.timing.error ?? 'unknown error' }, 'warn')
     } catch (e) {
       pushBanner(bannerFromError('Baseline step failed', toApiError(e, 'POST /api/baseline')))
-      setPhase('idle'); void loadFailures(); return
+      setRan(null); setPhase('idle'); void loadFailures(); return
     }
     setPhase('optimizing')
     try {
       const r = await api.optimize({ ...sel, user_constraint: constraint.trim() || undefined, simulate_429: cfg.simulate429 })
       setRun(r)
+      await loadSystem() // the installed candidate may have changed
       if (r.outcome !== 'verified') {
         pushBanner({
           title: `Run ended: ${r.outcome}`, message: OUTCOME_NOTE[r.outcome] ?? r.note ?? 'Baseline retained.',
@@ -128,16 +133,18 @@ export default function App() {
       setPhase(r.outcome === 'verified' ? 'review' : 'done')
     } catch (e) {
       pushBanner(bannerFromError('Optimize step failed', toApiError(e, 'POST /api/optimize')))
-      setPhase('idle')
+      setRan(null); setPhase('idle')
     }
     void loadFailures()
   }
 
   async function approve(threshold: number) {
+    if (!run) return
     setPhase('executing')
     try {
-      const r = await api.execute(cfg.workload, threshold)
+      const r = await api.execute(run.workload, threshold)
       setExec(r)
+      await loadSystem()
       if (!r.results_match) pushBanner({ title: 'Result mismatch', message: 'Candidate output differs from baseline on the full dataset.' })
       setPhase('done')
     } catch (e) {
@@ -148,6 +155,7 @@ export default function App() {
   }
 
   async function reject(reason: string) {
+    setResetting(true)
     try {
       const r = await api.reject(run?.run_id ?? null, reason.trim() || null)
       setRejected(true); setPhase('rejected')
@@ -155,15 +163,19 @@ export default function App() {
       await loadSystem()
     } catch (e) {
       pushBanner(bannerFromError('Reject failed', toApiError(e, 'POST /api/reject')))
+    } finally {
+      setResetting(false)
     }
     void loadFailures()
   }
 
   const trust = deriveTrust(run, rejected, phase === 'optimizing')
-  const steps = cfg.workload === 'custom_cpp_static' ? computeCustomSteps(phase, custom) : computeSteps(phase, run, baseline ? baseline.remarks.ok : null)
+  const shownWorkload = ran?.workload ?? cfg.workload
+  const changed = !!ran && phase !== 'idle' && (ran.workload !== cfg.workload || ran.target_id !== cfg.target_id || ran.purpose !== cfg.purpose)
+  const steps = shownWorkload === 'custom_cpp_static' ? computeCustomSteps(phase, custom) : computeSteps(phase, run, baseline ? baseline.remarks.ok : null)
   const lastAgnes = useMemo(() => [...(run?.attempts ?? [])].reverse().find((a) => a.agnes)?.agnes ?? null, [run])
   const lastCandRemarks = useMemo(() => [...(run?.attempts ?? [])].reverse().find((a) => a.candidate_remarks)?.candidate_remarks ?? null, [run])
-  const mode = run?.mode ?? baseline?.mode ?? sys?.target_modes[cfg.target_id]
+  const mode = run?.mode ?? baseline?.mode ?? sys?.target_modes[ran?.target_id ?? cfg.target_id]
 
   let bench: Bench | null = null
   let benchSource = ''
@@ -176,9 +188,10 @@ export default function App() {
     benchSource = 'pre-optimization: currently installed candidate'
   }
 
-  const isCustom = cfg.workload === 'custom_cpp_static'
-  const isNeg = cfg.workload === 'negative_control'
-  const candidateText = run?.candidate_code ?? sys?.candidate_source ?? ''
+  const isCustom = shownWorkload === 'custom_cpp_static'
+  const isNeg = shownWorkload === 'negative_control'
+  const proposal = rejected ? undefined : run?.candidate_code
+  const candidateText = proposal ?? sys?.candidate_source ?? ''
   const hasRun = phase !== 'idle'
 
   return (
@@ -212,6 +225,11 @@ export default function App() {
           <button type="button" className="btn btn-secondary" onClick={() => { clearBanners(); void loadSystem(); void loadFailures() }}>Retry Connection</button>
         )}
         <div id="config" className="scroll-mt-24"><ConfigBar sys={sys} cfg={cfg} setCfg={setCfg} busy={busy} onRun={() => void analyze(cfg.constraint)} /></div>
+        {changed && (
+          <p role="status" className="text-sm text-warn">
+            Config changed — click Analyze to run for {cfg.workload} on {sys?.targets[cfg.target_id]?.label ?? cfg.target_id}. Results below are from {ran.workload}.
+          </p>
+        )}
         <Stepper steps={steps} elapsed={elapsed} />
         {hasRun && isCustom && custom && (
           <>
@@ -239,19 +257,20 @@ export default function App() {
             <Card title="Review & Evidence"><TrustBadge trust={trust} /></Card>
             {sys && (
               <CodeDiff baseline={isNeg ? sys.negative_control_source : sys.baseline_source} baselineLabel={isNeg ? 'negative_control.hpp (read-only)' : undefined} candidate={candidateText}
-                candidateLabel={run?.candidate_code ? 'candidate_kernel.hpp (Agnes proposal)' : 'candidate_kernel.hpp (installed)'} />
+                candidateLabel={proposal ? 'candidate_kernel.hpp (Agnes proposal)' : 'candidate_kernel.hpp (installed)'} />
             )}
             <div className="grid gap-5 lg:grid-cols-2">
               <AgnesPanel agnes={lastAgnes} />
               <RemarksPanel before={run?.baseline_remarks ?? baseline?.remarks.remarks ?? null} after={lastCandRemarks} />
             </div>
             <AttemptTrace run={run} />
-            <div id="benchmarks"><BenchmarkTable run={run} bench={bench} baselineBench={baseline?.timing} mode={mode} workload={cfg.workload} source={benchSource}
+            <div id="benchmarks"><BenchmarkTable run={run} bench={bench} baselineBench={baseline?.timing} mode={mode} workload={shownWorkload} source={benchSource}
               baselineRemarks={run?.baseline_remarks ?? baseline?.remarks.remarks ?? null} candidateRemarks={lastCandRemarks} candidateCode={run?.candidate_code} /></div>
             <DecisionBar
               canApprove={canApprove(trust) && phase === 'review'}
               canRevise={cfg.constraint.trim().length > 0 && (phase === 'review' || phase === 'done')}
-              canReject={!!run && phase === 'review'}
+              canReject={!!run && (phase === 'review' || phase === 'done')}
+              rejectLabel={phase === 'done' ? 'Reset to Stub' : undefined}
               busy={busy}
               onApprove={(t) => void approve(t)}
               onRevise={() => void analyze(cfg.constraint)}

@@ -35,9 +35,9 @@ def parse_remarks(text: str) -> list[dict]:
     return out
 
 
-def _run(cmd, cwd=None, timeout=TIMEOUT_S):
+def _run(cmd, cwd=None, timeout=TIMEOUT_S, env=None):
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=cwd)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=cwd, env=env)
         return p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired:
         return 124, "", f"timeout after {timeout}s: {' '.join(cmd[:3])}..."
@@ -86,8 +86,9 @@ def native_build(targets=("verifier", "bench_runner", "executor")) -> dict:
     return {"ok": rc == 0, "errors": errs if rc else "", "log_tail": (out + err)[-1500:]}
 
 
-def run_verifier() -> dict:
-    rc, out, err = _run([str(BUILD / "verifier")], cwd=ROOT, timeout=120)
+def run_verifier(dataset: Path | None = None) -> dict:
+    env = {**os.environ, "ARCHLOOP_DATASET": str(dataset or DATASETS / "telemetry_1m.bin")}
+    rc, out, err = _run([str(BUILD / "verifier")], cwd=ROOT, timeout=120, env=env)
     try:
         report = json.loads(out)
     except Exception:

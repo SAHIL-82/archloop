@@ -55,6 +55,11 @@ async def _invalid(request: Request, e):
     return _bad(e)
 
 
+@app.exception_handler(orch.Busy)
+async def _busy(request: Request, e):
+    return JSONResponse(status_code=409, content={"error": str(e)})
+
+
 @app.exception_handler(RequestValidationError)
 async def _validation(request: Request, e):
     body = e.body if isinstance(e.body, dict) else {}

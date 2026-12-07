@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Bench, Remark, Run } from '../api/types'
-import { fmtGBs, fmtMs, fmtX, gbps, REC_BYTES_AOS, REC_BYTES_SOA, WORKLOAD_N } from '../lib/format'
+import { fmtMrps, fmtMs, fmtX, mrps, WORKLOAD_N } from '../lib/format'
 import { verifierScore } from '../lib/trust'
 import { Badge, Card, Mono } from './ui/ui'
 
@@ -52,17 +52,18 @@ export function BenchmarkTable({ run, bench, baselineBench, mode, workload, sour
   const hasCand = one !== undefined || ker !== undefined
   const verified = run?.outcome === 'verified' && !!score && score.pass === score.total
 
-  const gB = gbps(n, REC_BYTES_AOS, base)
-  const gO = gbps(n, REC_BYTES_AOS, one)
-  const gK = gbps(n, REC_BYTES_SOA, ker)
+  // Records per second: comparable across AoS and SoA layouts (bytes read per record differ).
+  const rB = mrps(n, base)
+  const rO = mrps(n, one)
+  const rK = mrps(n, ker)
 
   const timeDelta = (after?: number): ReactNode => {
     if (!base || !after) return <span className="text-mute">—</span>
     const pct = (1 - after / base) * 100
     return <Mono className={verified && pct > 0 ? 'text-pass' : ''}>{`${after - base <= 0 ? '−' : '+'}${Math.abs(after - base).toFixed(2)} ms · ${fmtX(base / after)} • ${Math.abs(pct).toFixed(1)}% ${pct >= 0 ? 'faster' : 'slower'}`}</Mono>
   }
-  const gbDelta = (after: number | null): ReactNode =>
-    gB === null || after === null ? <span className="text-mute">—</span> : <Mono>{`${after - gB >= 0 ? '+' : '−'}${Math.abs(after - gB).toFixed(1)} GB/s`}</Mono>
+  const rateDelta = (after: number | null): ReactNode =>
+    rB === null || after === null ? <span className="text-mute">—</span> : <Mono>{`${after - rB >= 0 ? '+' : '−'}${fmtMrps(Math.abs(after - rB))}`}</Mono>
 
   const bVec = vecSummary(baselineRemarks)
   const cVec = vecSummary(candidateRemarks)
@@ -103,11 +104,11 @@ export function BenchmarkTable({ run, bench, baselineBench, mode, workload, sour
                   <td className={`${td} space-y-0.5`}><div><span className="text-mute">One-shot </span>{timeDelta(one)}</div><div><span className="text-mute">Kernel </span>{timeDelta(ker)}</div></td>
                 </tr>
                 <tr className="border-t border-line">
-                  <th scope="row" className={`${td} font-medium`} title={`GB/s = n × bytes-per-record / median. AoS ${REC_BYTES_AOS} B/rec; SoA ${REC_BYTES_SOA} B/rec`}>Effective Throughput</th>
-                  <td className={td}><Mono>{fmtGBs(gB)}</Mono></td>
-                  <td className={td}><Mono>{fmtGBs(gO)}</Mono></td>
-                  <td className={td}><Mono>{fmtGBs(gK)}</Mono></td>
-                  <td className={`${td} space-y-0.5`}><div><span className="text-mute">One-shot </span>{gbDelta(gO)}</div><div><span className="text-mute">Kernel </span>{gbDelta(gK)}</div></td>
+                  <th scope="row" className={`${td} font-medium`} title="Records / median time. Kernel-only excludes the SoA conversion.">Record Throughput</th>
+                  <td className={td}><Mono>{fmtMrps(rB)}</Mono></td>
+                  <td className={td}><Mono>{fmtMrps(rO)}</Mono></td>
+                  <td className={td}><Mono>{fmtMrps(rK)}</Mono></td>
+                  <td className={`${td} space-y-0.5`}><div><span className="text-mute">One-shot </span>{rateDelta(rO)}</div><div><span className="text-mute">Kernel </span>{rateDelta(rK)}</div></td>
                 </tr>
                 <tr className="border-t border-line">
                   <th scope="row" className={`${td} font-medium`}>Compiler Vectorization</th>

@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Card } from './ui/ui'
 
-export function DecisionBar({ approveDisabledReason, canApprove, canRevise, canReject, busy, onApprove, onRevise, onReject }: {
-  approveDisabledReason?: string; canApprove: boolean; canRevise: boolean; canReject: boolean; busy: boolean
+export function DecisionBar({ approveDisabledReason, canApprove, canRevise, canReject, busy, rejectLabel = 'Reject & Keep Baseline', onApprove, onRevise, onReject }: {
+  approveDisabledReason?: string; canApprove: boolean; canRevise: boolean; canReject: boolean; busy: boolean; rejectLabel?: string
   onApprove: (threshold: number) => void; onRevise: () => void; onReject: (reason: string) => void
 }) {
   const [threshold, setThreshold] = useState('0')
@@ -30,7 +30,7 @@ export function DecisionBar({ approveDisabledReason, canApprove, canRevise, canR
           <input aria-label="Reject reason" name="reject_reason" autoComplete="off" placeholder="Reject reason (optional)…" maxLength={500} value={reason}
             onChange={(e) => setReason(e.target.value)} className="field w-56" />
           <button type="button" className="btn btn-danger" disabled={!canReject || busy} onClick={() => onReject(reason)}>
-            Reject &amp; Keep Baseline
+            {rejectLabel}
           </button>
         </div>
       </div>

@@ -488,3 +488,59 @@ def test_safety_gate_allows_stub_and_comments():
     from services.safety import check_kernel
     assert check_kernel(STUB) is None
     assert check_kernel(STUB + "\n// the system will connect and execute\n/* fork */") is None
+
+
+# ---------- bug-hunt fixes ----------
+def test_baseline_409_while_run_active():
+    assert orch._lock.acquire(blocking=False)
+    try:
+        assert client.post("/api/baseline", json=REQ).status_code == 409
+    finally:
+        orch._lock.release()
+
+
+def _drift(text):
+    from services import custom_cpp as cc
+    return cc.semantic_drift({"unused_params": []}, {"unused_params": []}, "", {"strategy": text})
+
+
+@pytest.mark.parametrize("text", [
+    "This changes the result for negative inputs.", "The early exit is removed.", "We drop the threshold check.",
+    "The rewrite is not equivalent to the original.", "The loop no longer stops at the first match.",
+    "This is not slower, but it alters the output.", "It does not allocate and changes the behavior.",
+])
+def test_semantic_drift_true_positive(text):
+    assert _drift(text)
+
+
+@pytest.mark.parametrize("text", [
+    "Vectorizes the loop without changing the result.", "This does not alter the output.",
+    "Rewritten while preserving exact semantics.", "There is no semantic change.",
+    "It doesn't change the behavior.", "The output does not differ from the original.", "We never drop the threshold check.",
+])
+def test_semantic_drift_negated_assurance(text):
+    assert not _drift(text)
+
+
+def test_verifier_rejects_valid_equals_one(clean_candidate):
+    wrong = STUB.replace("data[i].valid != 0u &&", "data[i].valid == 1u &&")
+    assert wrong != STUB
+    orch.CANDIDATE.write_text(wrong)
+    assert cr.native_build(("verifier",))["ok"]
+    assert cr.run_verifier()["report"]["cases"]["h_nonunit_valid"] == "fail"
+
+
+@pytest.mark.parametrize("workload", ["telemetry_1m", "telemetry_3m", "telemetry_5m"])
+def test_verifier_gets_selected_dataset(monkeypatch, clean_candidate, workload):
+    seen = []
+    monkeypatch.setattr(cr, "run_verifier", lambda ds=None: seen.append(ds.name) or {"ok": False, "report": None, "stderr": "", "stdout": ""})
+    fake_agnes(monkeypatch, STUB)
+    client.post("/api/optimize", json={**REQ, "workload": workload})
+    assert seen == [f"{workload}.bin"]
+
+
+@pytest.mark.parametrize("snippet", ["void f() { exit(0); }", 'extern "C" void _exit(int);', "void f() { abort(); }",
+                                     'void f() { printf("x"); }', 'void f() { puts("x"); }', "#include <cstdio>", "#include <iostream>"])
+def test_kernel_blocks_output_and_exit(snippet):
+    from services.safety import check_kernel
+    assert check_kernel(STUB + "\n" + snippet)
