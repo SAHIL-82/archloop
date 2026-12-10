@@ -1,0 +1,595 @@
+{
+  "id": "intel_raptor_cove",
+  "schema_version": 1,
+  "vendor": "Intel",
+  "family": "intel_x86",
+  "core_name": "Raptor Cove (P-core)",
+  "calibration_status": "estimated",
+  "notes": [
+    "Uncalibrated, synthetic: not validated on hardware. null means unknown; do not substitute a default silently.",
+    "memory.load_to_use_cycles.ldp_second_reg is an AArch64 field the schema requires; it repeats `alu`.",
+    "frontend.fetch_width counts instructions on the legacy decode path; bytes are in x86_ext.",
+    "Port `kind` is single-valued, so shared int/vector ports are fp_simd; select ports by capability.",
+    "Clocks, DRAM, TLBs and L3 size describe a typical desktop part.",
+    "Timings are uops.info ADL-P (Golden Cove) as the Raptor Cove baseline.",
+    "ADL-P tables include ZMM forms measured with AVX-512 enabled; consumer parts have it fused off.",
+    "uops.info port letters are read as A = port 11 (load) and B = port 10 (ALU), inferred from their groupings.",
+    "L3 latency is the middle of the 40-64 cycle range (ring clock varies).",
+    "x86_ext.pipes and uop_cache.window_bytes drive the engines; they are estimates from published block diagrams and uops.info throughputs, not measurements.",
+    "L3 latency 48 cycles is the nominal figure used; the ring varies with core position.",
+    "x86_ext.store_forwarding and l2_miss_queue are published or estimated figures, not measured here."
+  ],
+  "isa": {
+    "arch": "x86_64",
+    "target_triple": "x86_64-unknown-linux-gnu",
+    "mcpu": "raptorlake",
+    "simd_bits": 256,
+    "extensions": [
+      "sse4.2",
+      "avx",
+      "avx2",
+      "fma",
+      "bmi1",
+      "bmi2",
+      "avx_vnni"
+    ],
+    "forbidden_flags": [
+      "-mavx512f",
+      "-mavx512vl",
+      "-mavx512bw",
+      "-mavx512dq"
+    ],
+    "llvm_quirks": []
+  },
+  "frontend": {
+    "fetch_width": 6,
+    "decode_width": 6,
+    "dispatch_width": 6,
+    "macro_fusion_rules": [
+      {
+        "first": [
+          "cmp",
+          "test",
+          "add",
+          "sub",
+          "and",
+          "inc",
+          "dec"
+        ],
+        "second": [
+          "jcc"
+        ],
+        "condition": "adjacent"
+      }
+    ],
+    "rename_elimination_rules": [
+      {
+        "pattern": "nop",
+        "kind": "nop",
+        "width_bits": null
+      },
+      {
+        "pattern": "xor r32, r32",
+        "kind": "zero_idiom",
+        "width_bits": 64
+      },
+      {
+        "pattern": "mov r64, r64",
+        "kind": "move_elim",
+        "width_bits": 64
+      },
+      {
+        "pattern": "vpxor v, v, v",
+        "kind": "zero_idiom",
+        "width_bits": 256
+      }
+    ],
+    "non_idioms": []
+  },
+  "ooo": {
+    "rob_model": "flat",
+    "coalesced_groups": null,
+    "rename_retire_entries": null,
+    "rob_entries_estimate": null,
+    "prf_int_64": 280,
+    "prf_int_32_packed": null,
+    "prf_fp_vec": 332,
+    "prf_flags": null,
+    "mispredict_penalty_cycles": null,
+    "rob_entries": 512,
+    "retire_groups_per_cycle": null,
+    "retire_renames_per_cycle": 8,
+    "coalesced_group_max_uops": null,
+    "load_queue": 192,
+    "store_queue": 114,
+    "max_in_flight_branches": null
+  },
+  "ports": [
+    {
+      "index": 0,
+      "id": "p0",
+      "kind": "fp_simd",
+      "capabilities": [
+        "alu",
+        "fma",
+        "fp_mul",
+        "fp_div",
+        "vec_int",
+        "branch"
+      ]
+    },
+    {
+      "index": 1,
+      "id": "p1",
+      "kind": "fp_simd",
+      "capabilities": [
+        "alu",
+        "mul",
+        "fma",
+        "fp_mul",
+        "fp_add",
+        "vec_int",
+        "lea"
+      ]
+    },
+    {
+      "index": 2,
+      "id": "p2",
+      "kind": "lsu",
+      "capabilities": [
+        "load"
+      ]
+    },
+    {
+      "index": 3,
+      "id": "p3",
+      "kind": "lsu",
+      "capabilities": [
+        "load"
+      ]
+    },
+    {
+      "index": 4,
+      "id": "p4",
+      "kind": "lsu",
+      "capabilities": [
+        "store_data"
+      ]
+    },
+    {
+      "index": 5,
+      "id": "p5",
+      "kind": "fp_simd",
+      "capabilities": [
+        "alu",
+        "fp_add",
+        "vec_shuffle",
+        "vec_int",
+        "lea"
+      ]
+    },
+    {
+      "index": 6,
+      "id": "p6",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "shift",
+        "branch"
+      ]
+    },
+    {
+      "index": 7,
+      "id": "p7",
+      "kind": "lsu",
+      "capabilities": [
+        "store_addr"
+      ]
+    },
+    {
+      "index": 8,
+      "id": "p8",
+      "kind": "lsu",
+      "capabilities": [
+        "store_addr"
+      ]
+    },
+    {
+      "index": 9,
+      "id": "p9",
+      "kind": "lsu",
+      "capabilities": [
+        "store_data"
+      ]
+    },
+    {
+      "index": 10,
+      "id": "p10",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "lea"
+      ]
+    },
+    {
+      "index": 11,
+      "id": "p11",
+      "kind": "lsu",
+      "capabilities": [
+        "load"
+      ]
+    }
+  ],
+  "instruction_classes": {
+    "int_alu": {
+      "latency": 1,
+      "rthroughput": 0.2,
+      "ports": [
+        "p0",
+        "p1",
+        "p5",
+        "p6",
+        "p10"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ADL-P 'ADD_01 (R64, R64)'."
+    },
+    "int_mul": {
+      "latency": 3,
+      "rthroughput": 1.0,
+      "ports": [
+        "p1"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ADL-P 'IMUL (R64, R64)'."
+    },
+    "int_div": {
+      "latency": 14,
+      "rthroughput": 10.0,
+      "ports": [
+        "p1"
+      ],
+      "uops": 3,
+      "source": "derived",
+      "latency_max": 18,
+      "notes": "uops.info ADL-P 'DIV (R64)'."
+    },
+    "branch": {
+      "latency": 1,
+      "rthroughput": 0.5,
+      "ports": [
+        "p0",
+        "p6"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ADL-P 'JZ (Rel32)'. Latency is a placeholder estimate."
+    },
+    "load": {
+      "latency": 5,
+      "rthroughput": 0.33,
+      "ports": [
+        "p2",
+        "p3",
+        "p11"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ADL-P 'MOV (R64, M64)'. Latency is the profile's load-to-use figure."
+    },
+    "store": {
+      "latency": 1,
+      "rthroughput": 0.5,
+      "ports": [
+        "p4",
+        "p7",
+        "p8",
+        "p9"
+      ],
+      "uops": 2,
+      "source": "derived",
+      "notes": "uops.info ADL-P 'MOV (M64, R64)'. Latency is a placeholder estimate."
+    },
+    "fp_add": {
+      "latency": 2,
+      "rthroughput": 0.5,
+      "ports": [
+        "p1",
+        "p5"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ADL-P 'VADDPD (YMM, YMM, YMM)'."
+    },
+    "fp_mul": {
+      "latency": 4,
+      "rthroughput": 0.5,
+      "ports": [
+        "p0",
+        "p1"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ADL-P 'VMULPD (YMM, YMM, YMM)'."
+    },
+    "fp_fma": {
+      "latency": 4,
+      "rthroughput": 0.5,
+      "ports": [
+        "p0",
+        "p1"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ADL-P 'VFMADD231PD (YMM, YMM, YMM)'."
+    },
+    "fp_div_d": {
+      "latency": 13,
+      "rthroughput": 8.0,
+      "ports": [
+        "p0"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "latency_max": 15,
+      "notes": "uops.info ADL-P 'VDIVPD (YMM, YMM, YMM)'."
+    },
+    "simd_logic": {
+      "latency": 1,
+      "rthroughput": 0.33,
+      "ports": [
+        "p0",
+        "p1",
+        "p5"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ADL-P 'VPXOR (YMM, YMM, YMM)'."
+    },
+    "simd_int_add": {
+      "latency": 1,
+      "rthroughput": 0.33,
+      "ports": [
+        "p0",
+        "p1",
+        "p5"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ADL-P 'VPADDQ (YMM, YMM, YMM)'."
+    },
+    "nop": {
+      "latency": 0,
+      "rthroughput": 0.17,
+      "ports": [],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ADL-P 'NOP'. Takes no execution port."
+    }
+  },
+  "memory": {
+    "l1i": {
+      "size_kib": 32,
+      "ways": 8,
+      "line_bytes": 64
+    },
+    "l1d": {
+      "size_kib": 48,
+      "ways": 12,
+      "line_bytes": 64,
+      "latency_cycles": 5
+    },
+    "l2": {
+      "size_kib": 2048,
+      "ways": 16,
+      "line_bytes": 64,
+      "latency_cycles": 13,
+      "shared": false
+    },
+    "l3_or_slc": {
+      "size_kib": 36864,
+      "ways": 12,
+      "line_bytes": 64,
+      "latency_cycles": 48,
+      "shared": true
+    },
+    "dram_bandwidth_gbs": 89.6,
+    "dram_type": "DDR5-5600",
+    "page_size_kb": 4,
+    "l1_dtlb_entries": 96,
+    "l2_tlb_entries": 2048,
+    "lsu": {
+      "pipes": [
+        {
+          "port": "p2",
+          "load": true,
+          "store": false
+        },
+        {
+          "port": "p3",
+          "load": true,
+          "store": false
+        },
+        {
+          "port": "p11",
+          "load": true,
+          "store": false
+        },
+        {
+          "port": "p7",
+          "load": false,
+          "store": true
+        },
+        {
+          "port": "p8",
+          "load": false,
+          "store": true
+        },
+        {
+          "port": "p4",
+          "load": false,
+          "store": true
+        },
+        {
+          "port": "p9",
+          "load": false,
+          "store": true
+        }
+      ],
+      "burst_loads": 3,
+      "burst_stores": 2,
+      "sustained_mem_uops": 5,
+      "sustained_writes": 2,
+      "bytes_per_cycle_modes": [
+        {
+          "read": 96,
+          "write": 64
+        }
+      ]
+    },
+    "load_to_use_cycles": {
+      "ptr_chase": 5,
+      "alu": 5,
+      "ldp_second_reg": 5,
+      "simd": 7,
+      "cross_line_penalty": 1
+    },
+    "stlf_rules": null,
+    "hierarchy": {
+      "l2_ways": 16,
+      "l2_latency_cycles": 13,
+      "l2_bytes_per_cycle": 64,
+      "slc_ways": 12,
+      "slc_latency_ns": 8.28,
+      "slc_bytes_per_cycle": 32,
+      "dram_latency_ns": 80,
+      "dram_efficiency": 0.85,
+      "tlb_l2_hit_cycles": 7,
+      "page_walk_cycles": 30,
+      "page_cross_penalty": 30,
+      "unaligned_penalty": 1
+    }
+  },
+  "clock": {
+    "peak_ghz": 5.8,
+    "base_ghz": 3.0,
+    "sustained_thermal_factor": 0.9
+  },
+  "provenance": {
+    "/frontend/decode_width": "spec",
+    "/frontend/dispatch_width": "spec",
+    "/ooo/rob_entries": "spec",
+    "/ooo/prf_int_64": "spec",
+    "/ooo/prf_fp_vec": "spec",
+    "/ooo/load_queue": "spec",
+    "/ooo/store_queue": "spec",
+    "/memory/l1d/size_kib": "spec",
+    "/memory/l2/size_kib": "spec",
+    "/memory/l2/latency_cycles": "spec",
+    "/memory/l1d/latency_cycles": "spec",
+    "/memory/l3_or_slc/latency_cycles": "spec",
+    "/x86_ext/uop_cache": "spec",
+    "/x86_ext/scheduler": "spec",
+    "/x86_ext/fma": "spec",
+    "/memory/l1i/ways": "estimate",
+    "/memory/l3_or_slc/size_kib": "estimate",
+    "/memory/l3_or_slc/ways": "estimate",
+    "/memory/dram_bandwidth_gbs": "estimate",
+    "/memory/l1_dtlb_entries": "estimate",
+    "/memory/l2_tlb_entries": "estimate",
+    "/memory/load_to_use_cycles/simd": "estimate",
+    "/memory/load_to_use_cycles/cross_line_penalty": "estimate",
+    "/memory/lsu": "estimate",
+    "/memory/hierarchy/slc_bytes_per_cycle": "estimate",
+    "/memory/hierarchy/dram_latency_ns": "estimate",
+    "/memory/hierarchy/dram_efficiency": "estimate",
+    "/memory/hierarchy/tlb_l2_hit_cycles": "estimate",
+    "/memory/hierarchy/page_walk_cycles": "estimate",
+    "/memory/hierarchy/page_cross_penalty": "estimate",
+    "/memory/hierarchy/unaligned_penalty": "estimate",
+    "/clock/peak_ghz": "estimate",
+    "/clock/base_ghz": "estimate",
+    "/clock/sustained_thermal_factor": "estimate",
+    "/ports": "estimate",
+    "/x86_ext/decoders": "estimate"
+  },
+  "x86_ext": {
+    "l1i_fetch_bytes_per_cycle": 32,
+    "predecode_width": 6,
+    "decoders": {
+      "clusters": 1,
+      "per_cluster": 6,
+      "complex": 1,
+      "simple": 5,
+      "max_ops_per_instruction": null
+    },
+    "uop_cache": {
+      "name": "dsb",
+      "entries": 4096,
+      "width": 8,
+      "read_ports": null,
+      "window_bytes": 64
+    },
+    "idq_entries": 144,
+    "loop_buffer": {
+      "enabled": null
+    },
+    "alloc_width": 6,
+    "retire_width": 8,
+    "scheduler": {
+      "model": "unified",
+      "unified_entries": 205
+    },
+    "prf": {
+      "int": 280,
+      "vec": 332
+    },
+    "fma": {
+      "units_256": 2,
+      "units_512": 0,
+      "zmm_mode": "fused_off"
+    },
+    "vector_mem_per_cycle": {
+      "width_bits": 256,
+      "loads": 3,
+      "stores": 2
+    },
+    "l1d_latency_cycles_range": [
+      5,
+      5
+    ],
+    "l1d_miss_slots": 16,
+    "l2_latency_cycles_range": [
+      12,
+      14
+    ],
+    "l3_latency_cycles_range": [
+      40,
+      64
+    ],
+    "l3_policy": "non_inclusive",
+    "indexed_addressing": {
+      "effect": "unlamination",
+      "notes": "Some indexed load-op forms unlaminate; see `unlaminated` in the uops table."
+    },
+    "store_forwarding": {
+      "fast_path_name": "FSFP",
+      "fast_cycles": 1.01,
+      "sib_disabled_cycles": 5.1,
+      "cycles": 5.1,
+      "cross_line_extra": 5,
+      "fail_cycles": 13
+    },
+    "uops_table": {
+      "arch": "ADL-P",
+      "path": "data/uops/ADL-P.json.gz"
+    },
+    "pipes": {
+      "selection": "uica_wide",
+      "fp_datapath_bits": 256
+    },
+    "l2_miss_queue": 48
+  }
+}

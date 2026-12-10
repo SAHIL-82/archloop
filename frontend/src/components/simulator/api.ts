@@ -8,6 +8,7 @@ export interface Calibration {
 export interface Profile {
   id: string; vendor: string; core: string; isa: string; peak_ghz: number; sustained_ghz: number | null
   reference: boolean; calibration_status: string; calibration: Calibration | null
+  arch_group: string; provenance: string
 }
 export interface ProfilesResp { families: { name: string; profiles: Profile[] }[]; coming_soon: string[] }
 
@@ -20,16 +21,25 @@ export interface Pipeline {
   timeline: { instructions: { seq: number; text: string }[]; events: TimelineEvent[] }
 }
 export interface Roofline { regime: string; attainable_gflops: number; dram_gb_per_s: number }
+export interface Advisory {
+  kind: string; severity: 'warning' | 'info'; message: string; fix: string | null; cycles: number
+  side?: 'before' | 'after' | 'both'
+}
 export interface CompareResp {
   profile: string; mode: Mode
   speedup_range: [number, number]; speedup_band_pct: number; speedup_band_source: string
   directional_confidence: 'High' | 'Medium' | 'WithinNoise'; direction: 'faster' | 'slower' | 'same'
   bottleneck_before: string; bottleneck_after: string
-  cyclone_baseline_comparison: { implied_speedup: number; overprediction_pct_original: number; overprediction_pct_optimized: number }
+  /** Apple profiles only: null for x86-64. */
+  cyclone_baseline_comparison: { implied_speedup: number; overprediction_pct_original: number; overprediction_pct_optimized: number } | null
   calibration_summary: Calibration | null; calibration_note: string; functional_status: string
   memory_warnings: string[]; roofline: { before: Roofline; after: Roofline } | null
   entry: { original: string | null; optimized: string | null }
   pipelines: { before: Pipeline; after: Pipeline }
+  /** Present for x86-64 profiles only. */
+  arch?: 'x86_64'
+  calibration_badge?: string
+  advisories?: Advisory[]
 }
 export type Mode = 'peak' | 'sustained'
 

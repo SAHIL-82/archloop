@@ -1,3 +1,4 @@
+import { Badge } from '../ui/ui'
 import type { Mode, ProfilesResp } from './api'
 
 export const WORKING_SETS = [
@@ -41,7 +42,11 @@ export function ProcessorBar({ profiles, profileId, onProfile, workingSet, onWor
         <select className="field w-full" value={profileId} disabled={!profiles} onChange={(e) => onProfile(e.target.value)}>
           {families.map((f) => (
             <optgroup key={f.name} label={f.name}>
-              {f.profiles.map((p) => <option key={p.id} value={p.id}>{p.core}{p.calibration ? ' ✓ measured' : ''}</option>)}
+              {f.profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.core}{p.calibration ? ' ✓ measured' : p.arch_group === 'x86_64' ? ' · estimate' : ''}
+                </option>
+              ))}
             </optgroup>
           ))}
           {profiles?.coming_soon.map((name) => (
@@ -52,6 +57,9 @@ export function ProcessorBar({ profiles, profileId, onProfile, workingSet, onWor
           <span className="mt-1 block font-mono text-xs text-mute">
             {selected.isa} · {mode === 'sustained' && selected.sustained_ghz ? selected.sustained_ghz : selected.peak_ghz} GHz
           </span>
+        )}
+        {selected?.arch_group === 'x86_64' && (
+          <Badge tone="warn" className="mt-1">Model Estimate — Uncalibrated</Badge>
         )}
       </label>
       <Toggle label="Working set" value={workingSet} onChange={onWorkingSet}

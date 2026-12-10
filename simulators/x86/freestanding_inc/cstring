@@ -1,0 +1,11 @@
+// ArchLoop freestanding shim: x86-64 cross-compiles only. Compiled to assembly, never linked.
+#pragma once
+#include <string.h>
+namespace std {
+using ::size_t;
+using ::memcpy;
+using ::memmove;
+using ::memset;
+using ::memcmp;
+using ::strlen;
+}

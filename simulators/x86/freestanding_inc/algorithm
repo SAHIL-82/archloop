@@ -1,0 +1,78 @@
+// ArchLoop freestanding shim: x86-64 cross-compiles only. Compiled to assembly, never linked.
+#pragma once
+#include <initializer_list>
+#include <type_traits>
+namespace std {
+template <class T> constexpr const T& min(const T& a, const T& b) { return b < a ? b : a; }
+template <class T> constexpr const T& max(const T& a, const T& b) { return a < b ? b : a; }
+template <class T, class C> constexpr const T& min(const T& a, const T& b, C less) { return less(b, a) ? b : a; }
+template <class T, class C> constexpr const T& max(const T& a, const T& b, C less) { return less(a, b) ? b : a; }
+template <class T> constexpr T min(initializer_list<T> v) {
+    const T* best = v.begin();
+    for (const T* i = best + 1; i < v.end(); ++i) if (*i < *best) best = i;
+    return *best;
+}
+template <class T> constexpr T max(initializer_list<T> v) {
+    const T* best = v.begin();
+    for (const T* i = best + 1; i < v.end(); ++i) if (*best < *i) best = i;
+    return *best;
+}
+template <class T> constexpr const T& clamp(const T& v, const T& lo, const T& hi) {
+    return v < lo ? lo : hi < v ? hi : v;
+}
+template <class T> constexpr void swap(T& a, T& b) { T t = move(a); a = move(b); b = move(t); }
+template <class I, class T> void fill(I first, I last, const T& v) { for (; first != last; ++first) *first = v; }
+template <class O, class S, class T> O fill_n(O out, S n, const T& v) {
+    for (S i = 0; i < n; ++i, ++out) *out = v;
+    return out;
+}
+template <class I, class O> O copy(I first, I last, O out) {
+    for (; first != last; ++first, ++out) *out = *first;
+    return out;
+}
+template <class I, class S, class O> O copy_n(I first, S n, O out) {
+    for (S i = 0; i < n; ++i, ++first, ++out) *out = *first;
+    return out;
+}
+template <class I, class O, class F> O transform(I first, I last, O out, F f) {
+    for (; first != last; ++first, ++out) *out = f(*first);
+    return out;
+}
+template <class I, class J, class O, class F> O transform(I first, I last, J second, O out, F f) {
+    for (; first != last; ++first, ++second, ++out) *out = f(*first, *second);
+    return out;
+}
+template <class I> I min_element(I first, I last) {
+    I best = first;
+    for (; first != last; ++first) if (*first < *best) best = first;
+    return best;
+}
+template <class I> I max_element(I first, I last) {
+    I best = first;
+    for (; first != last; ++first) if (*best < *first) best = first;
+    return best;
+}
+template <class I, class T> ptrdiff_t count(I first, I last, const T& v) {
+    ptrdiff_t n = 0;
+    for (; first != last; ++first) n += *first == v;
+    return n;
+}
+template <class I, class P> ptrdiff_t count_if(I first, I last, P p) {
+    ptrdiff_t n = 0;
+    for (; first != last; ++first) n += p(*first) ? 1 : 0;
+    return n;
+}
+template <class I, class T> I find(I first, I last, const T& v) {
+    for (; first != last; ++first) if (*first == v) break;
+    return first;
+}
+template <class I, class P> bool any_of(I first, I last, P p) {
+    for (; first != last; ++first) if (p(*first)) return true;
+    return false;
+}
+template <class I, class P> bool none_of(I first, I last, P p) { return !any_of(first, last, p); }
+template <class I, class P> bool all_of(I first, I last, P p) {
+    for (; first != last; ++first) if (!p(*first)) return false;
+    return true;
+}
+}

@@ -11,6 +11,7 @@ from simulators.profiles import loader
 
 SIM_DIR = Path(__file__).resolve().parents[1]
 PROFILE_IDS = ["apple_m1_firestorm", "apple_m3_everest", "apple_m4_everest", "llvm_cyclone_baseline"]
+X86_IDS = ["amd_zen4", "amd_zen5", "intel_raptor_cove", "intel_skylake"]
 
 DOT = """
 #include <cstddef>
@@ -25,7 +26,7 @@ float dot(const float* a, const float* b, size_t n) {
 # ---- profiles ---------------------------------------------------------------
 
 def test_registry_lists_every_profile():
-    assert loader.list_profiles() == PROFILE_IDS
+    assert loader.list_profiles() == sorted(PROFILE_IDS + X86_IDS)
     assert loader.get_profile("apple-m4")["id"] == "apple_m4_everest"
     with pytest.raises(KeyError, match="apple_m1_firestorm"):
         loader.get_profile("apple-m9")
@@ -34,6 +35,13 @@ def test_registry_lists_every_profile():
 @pytest.mark.parametrize("pid", PROFILE_IDS)
 def test_profile_validates(pid):
     loader.validate_profile(json.loads((SIM_DIR / "profiles" / f"{pid}.json").read_text()))
+
+
+@pytest.mark.parametrize("pid", X86_IDS)
+def test_x86_profiles_are_registered(pid):
+    profile = loader.get_profile(pid)
+    assert profile["isa"]["arch"] == "x86_64" and "x86_ext" in profile
+    assert loader.get_profile(profile["isa"]["mcpu"])["id"] == pid
 
 
 def test_invalid_profiles_are_rejected():

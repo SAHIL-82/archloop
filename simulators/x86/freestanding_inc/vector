@@ -1,0 +1,112 @@
+// ArchLoop freestanding shim: x86-64 cross-compiles only. Compiled to assembly, never linked.
+#pragma once
+// Bulk zeroing and copying go through memset/memcpy so they never become the hot loop.
+#include <initializer_list>
+#include <stddef.h>
+#include <type_traits>
+inline void* operator new(size_t, void* p) noexcept { return p; }
+namespace std {
+template <class T> class vector {
+    T* data_ = nullptr;
+    size_t size_ = 0;
+    size_t capacity_ = 0;
+
+    static T* allocate(size_t n) { return n ? static_cast<T*>(__builtin_operator_new(n * sizeof(T))) : nullptr; }
+    void destroy(size_t from) {
+        if constexpr (!__is_trivially_destructible(T))
+            for (size_t i = from; i < size_; ++i) data_[i].~T();
+        size_ = from;
+    }
+    void append_copies(const T* from, size_t n) {
+        if constexpr (__is_trivially_copyable(T)) {
+            if (n) __builtin_memcpy(data_ + size_, from, n * sizeof(T));
+        } else {
+            for (size_t i = 0; i < n; ++i) ::new (static_cast<void*>(data_ + size_ + i)) T(from[i]);
+        }
+        size_ += n;
+    }
+
+public:
+    using value_type = T;
+    using size_type = size_t;
+    using iterator = T*;
+    using const_iterator = const T*;
+
+    vector() noexcept = default;
+    explicit vector(size_t n) { resize(n); }
+    vector(size_t n, const T& v) { resize(n, v); }
+    vector(initializer_list<T> v) { reserve(v.size()); append_copies(v.begin(), v.size()); }
+    vector(const vector& o) { reserve(o.size_); append_copies(o.data_, o.size_); }
+    vector(vector&& o) noexcept : data_(o.data_), size_(o.size_), capacity_(o.capacity_) {
+        o.data_ = nullptr;
+        o.size_ = o.capacity_ = 0;
+    }
+    vector& operator=(vector o) noexcept { swap(o); return *this; }
+    ~vector() {
+        destroy(0);
+        if (data_) __builtin_operator_delete(data_);
+    }
+
+    void swap(vector& o) noexcept {
+        T* d = data_; data_ = o.data_; o.data_ = d;
+        size_t s = size_; size_ = o.size_; o.size_ = s;
+        size_t c = capacity_; capacity_ = o.capacity_; o.capacity_ = c;
+    }
+    void reserve(size_t n) {
+        if (n <= capacity_) return;
+        T* grown = allocate(n);
+        if constexpr (__is_trivially_copyable(T)) {
+            if (size_) __builtin_memcpy(grown, data_, size_ * sizeof(T));
+        } else {
+            for (size_t i = 0; i < size_; ++i) {
+                ::new (static_cast<void*>(grown + i)) T(move(data_[i]));
+                data_[i].~T();
+            }
+        }
+        if (data_) __builtin_operator_delete(data_);
+        data_ = grown;
+        capacity_ = n;
+    }
+    void resize(size_t n) {
+        if (n < size_) return destroy(n);
+        reserve(n);
+        if constexpr (__is_trivially_constructible(T)) {
+            if (n > size_) __builtin_memset(static_cast<void*>(data_ + size_), 0, (n - size_) * sizeof(T));
+        } else {
+            for (size_t i = size_; i < n; ++i) ::new (static_cast<void*>(data_ + i)) T();
+        }
+        size_ = n;
+    }
+    void resize(size_t n, const T& v) {
+        if (n < size_) return destroy(n);
+        reserve(n);
+        for (size_t i = size_; i < n; ++i) ::new (static_cast<void*>(data_ + i)) T(v);
+        size_ = n;
+    }
+    template <class... A> T& emplace_back(A&&... args) {
+        if (size_ == capacity_) reserve(capacity_ ? 2 * capacity_ : 8);
+        ::new (static_cast<void*>(data_ + size_)) T(forward<A>(args)...);
+        return data_[size_++];
+    }
+    void push_back(const T& v) { emplace_back(v); }
+    void push_back(T&& v) { emplace_back(move(v)); }
+    void pop_back() { destroy(size_ - 1); }
+    void clear() noexcept { destroy(0); }
+
+    T& operator[](size_t i) noexcept { return data_[i]; }
+    const T& operator[](size_t i) const noexcept { return data_[i]; }
+    T* data() noexcept { return data_; }
+    const T* data() const noexcept { return data_; }
+    size_t size() const noexcept { return size_; }
+    size_t capacity() const noexcept { return capacity_; }
+    bool empty() const noexcept { return size_ == 0; }
+    T* begin() noexcept { return data_; }
+    const T* begin() const noexcept { return data_; }
+    T* end() noexcept { return data_ + size_; }
+    const T* end() const noexcept { return data_ + size_; }
+    T& front() noexcept { return data_[0]; }
+    const T& front() const noexcept { return data_[0]; }
+    T& back() noexcept { return data_[size_ - 1]; }
+    const T& back() const noexcept { return data_[size_ - 1]; }
+};
+}

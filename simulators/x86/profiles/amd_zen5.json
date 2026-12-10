@@ -1,0 +1,629 @@
+{
+  "id": "amd_zen5",
+  "schema_version": 1,
+  "vendor": "AMD",
+  "family": "amd_x86",
+  "core_name": "Zen 5 (desktop)",
+  "calibration_status": "estimated",
+  "notes": [
+    "Uncalibrated, synthetic: not validated on hardware. null means unknown; do not substitute a default silently.",
+    "memory.load_to_use_cycles.ldp_second_reg is an AArch64 field the schema requires; it repeats `alu`.",
+    "frontend.fetch_width counts instructions on the legacy decode path; bytes are in x86_ext.",
+    "Port `kind` is single-valued, so shared int/vector ports are fp_simd; select ports by capability.",
+    "Clocks, DRAM, TLBs and L3 size describe a typical desktop part.",
+    "fp4/fp5 are the FP store and transfer pipes; fp0-fp3 are the four 512-bit compute pipes.",
+    "Load queue 64 is approximate; store queue is reported as 96-104 and the lower figure is used.",
+    "x86_ext.pipes and uop_cache.window_bytes drive the engines; they are estimates from published block diagrams and uops.info throughputs, not measurements.",
+    "x86_ext.store_forwarding and l2_miss_queue are published or estimated figures, not measured here."
+  ],
+  "isa": {
+    "arch": "x86_64",
+    "target_triple": "x86_64-unknown-linux-gnu",
+    "mcpu": "znver5",
+    "simd_bits": 512,
+    "extensions": [
+      "sse4.2",
+      "avx",
+      "avx2",
+      "fma",
+      "bmi1",
+      "bmi2",
+      "avx512f",
+      "avx512vl",
+      "avx512bw",
+      "avx512dq",
+      "avx512cd",
+      "avx512_vnni",
+      "avx512_bf16",
+      "avx_vnni",
+      "avx512_vp2intersect"
+    ],
+    "forbidden_flags": [],
+    "llvm_quirks": []
+  },
+  "frontend": {
+    "fetch_width": 8,
+    "decode_width": 8,
+    "dispatch_width": 8,
+    "macro_fusion_rules": [
+      {
+        "first": [
+          "cmp",
+          "test",
+          "add",
+          "sub",
+          "and",
+          "or",
+          "xor",
+          "inc",
+          "dec"
+        ],
+        "second": [
+          "jcc"
+        ],
+        "condition": "adjacent"
+      }
+    ],
+    "rename_elimination_rules": [
+      {
+        "pattern": "nop",
+        "kind": "nop",
+        "width_bits": null
+      },
+      {
+        "pattern": "xor r32, r32",
+        "kind": "zero_idiom",
+        "width_bits": 64
+      },
+      {
+        "pattern": "mov r64, r64",
+        "kind": "move_elim",
+        "width_bits": 64
+      },
+      {
+        "pattern": "vpxor v, v, v",
+        "kind": "zero_idiom",
+        "width_bits": 256
+      }
+    ],
+    "non_idioms": []
+  },
+  "ooo": {
+    "rob_model": "flat",
+    "coalesced_groups": null,
+    "rename_retire_entries": null,
+    "rob_entries_estimate": null,
+    "prf_int_64": 240,
+    "prf_int_32_packed": null,
+    "prf_fp_vec": 384,
+    "prf_flags": null,
+    "mispredict_penalty_cycles": null,
+    "rob_entries": 448,
+    "retire_groups_per_cycle": null,
+    "retire_renames_per_cycle": null,
+    "coalesced_group_max_uops": null,
+    "load_queue": 64,
+    "store_queue": 96,
+    "max_in_flight_branches": null
+  },
+  "ports": [
+    {
+      "index": 0,
+      "id": "alu0",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "mul",
+        "branch"
+      ]
+    },
+    {
+      "index": 1,
+      "id": "alu1",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "mul",
+        "branch"
+      ]
+    },
+    {
+      "index": 2,
+      "id": "alu2",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "mul",
+        "branch"
+      ]
+    },
+    {
+      "index": 3,
+      "id": "alu3",
+      "kind": "int",
+      "capabilities": [
+        "alu"
+      ]
+    },
+    {
+      "index": 4,
+      "id": "alu4",
+      "kind": "int",
+      "capabilities": [
+        "alu"
+      ]
+    },
+    {
+      "index": 5,
+      "id": "alu5",
+      "kind": "int",
+      "capabilities": [
+        "alu"
+      ]
+    },
+    {
+      "index": 6,
+      "id": "agu0",
+      "kind": "lsu",
+      "capabilities": [
+        "load",
+        "store_addr"
+      ]
+    },
+    {
+      "index": 7,
+      "id": "agu1",
+      "kind": "lsu",
+      "capabilities": [
+        "load",
+        "store_addr"
+      ]
+    },
+    {
+      "index": 8,
+      "id": "agu2",
+      "kind": "lsu",
+      "capabilities": [
+        "load",
+        "store_addr"
+      ]
+    },
+    {
+      "index": 9,
+      "id": "agu3",
+      "kind": "lsu",
+      "capabilities": [
+        "load",
+        "store_addr"
+      ]
+    },
+    {
+      "index": 10,
+      "id": "fp0",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fma",
+        "fp_mul",
+        "vec_int",
+        "fp_div"
+      ]
+    },
+    {
+      "index": 11,
+      "id": "fp1",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fma",
+        "fp_mul",
+        "vec_int",
+        "fp_div"
+      ]
+    },
+    {
+      "index": 12,
+      "id": "fp2",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp_add",
+        "vec_int"
+      ]
+    },
+    {
+      "index": 13,
+      "id": "fp3",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp_add",
+        "vec_int"
+      ]
+    },
+    {
+      "index": 14,
+      "id": "fp4",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp_store"
+      ]
+    },
+    {
+      "index": 15,
+      "id": "fp5",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp_store"
+      ]
+    }
+  ],
+  "instruction_classes": {
+    "int_alu": {
+      "latency": 1,
+      "rthroughput": 0.2,
+      "ports": [
+        "alu0",
+        "alu1",
+        "alu2",
+        "alu3",
+        "alu4",
+        "alu5"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ZEN5 'ADD_01 (R64, R64)'. Port binding is an estimate: uops.info gives none."
+    },
+    "int_mul": {
+      "latency": 3,
+      "rthroughput": 0.33,
+      "ports": [
+        "alu0",
+        "alu1",
+        "alu2"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ZEN5 'IMUL (R64, R64)'. Port binding is an estimate: uops.info gives none."
+    },
+    "int_div": {
+      "latency": 10,
+      "rthroughput": 7.0,
+      "ports": [
+        "alu1"
+      ],
+      "uops": 2,
+      "source": "derived",
+      "latency_max": 18,
+      "notes": "uops.info ZEN5 'DIV (R64)'. Port binding is an estimate: uops.info gives none."
+    },
+    "branch": {
+      "latency": 1,
+      "rthroughput": 0.35,
+      "ports": [
+        "alu0",
+        "alu1",
+        "alu2"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ZEN5 'JZ (Rel32)'. Latency is a placeholder estimate. Port binding is an estimate: uops.info gives none."
+    },
+    "load": {
+      "latency": 4,
+      "rthroughput": 0.25,
+      "ports": [
+        "agu0",
+        "agu1",
+        "agu2",
+        "agu3"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ZEN5 'MOV (R64, M64)'. Latency is the profile's load-to-use figure. Port binding is an estimate: uops.info gives none."
+    },
+    "store": {
+      "latency": 1,
+      "rthroughput": 0.5,
+      "ports": [
+        "agu0",
+        "agu1"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ZEN5 'MOV (M64, R64)'. Latency is a placeholder estimate. Port binding is an estimate: uops.info gives none."
+    },
+    "fp_add": {
+      "latency": 2,
+      "rthroughput": 0.5,
+      "ports": [
+        "fp2",
+        "fp3"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ZEN5 'VADDPD (YMM, YMM, YMM)'."
+    },
+    "fp_mul": {
+      "latency": 3,
+      "rthroughput": 0.5,
+      "ports": [
+        "fp0",
+        "fp1"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ZEN5 'VMULPD (YMM, YMM, YMM)'."
+    },
+    "fp_fma": {
+      "latency": 4,
+      "rthroughput": 0.5,
+      "ports": [
+        "fp0",
+        "fp1"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ZEN5 'VFMADD231PD (YMM, YMM, YMM)'."
+    },
+    "fp_div_d": {
+      "latency": 13,
+      "rthroughput": 4.0,
+      "ports": [
+        "fp0",
+        "fp1"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ZEN5 'VDIVPD (YMM, YMM, YMM)'."
+    },
+    "simd_logic": {
+      "latency": 2,
+      "rthroughput": 0.25,
+      "ports": [
+        "fp0",
+        "fp1",
+        "fp2",
+        "fp3"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ZEN5 'VPXOR (YMM, YMM, YMM)'."
+    },
+    "simd_int_add": {
+      "latency": 1,
+      "rthroughput": 0.25,
+      "ports": [
+        "fp0",
+        "fp1",
+        "fp2",
+        "fp3"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "latency_max": 2,
+      "notes": "uops.info ZEN5 'VPADDQ (YMM, YMM, YMM)'."
+    },
+    "nop": {
+      "latency": 0,
+      "rthroughput": 0.14,
+      "ports": [],
+      "uops": 1,
+      "source": "derived",
+      "notes": "uops.info ZEN5 'NOP'. Takes no execution port."
+    }
+  },
+  "memory": {
+    "l1i": {
+      "size_kib": 32,
+      "ways": 8,
+      "line_bytes": 64
+    },
+    "l1d": {
+      "size_kib": 48,
+      "ways": 12,
+      "line_bytes": 64,
+      "latency_cycles": 4
+    },
+    "l2": {
+      "size_kib": 1024,
+      "ways": 16,
+      "line_bytes": 64,
+      "latency_cycles": 13,
+      "shared": false
+    },
+    "l3_or_slc": {
+      "size_kib": 32768,
+      "ways": 16,
+      "line_bytes": 64,
+      "latency_cycles": 46,
+      "shared": true
+    },
+    "dram_bandwidth_gbs": 89.6,
+    "dram_type": "DDR5-5600",
+    "page_size_kb": 4,
+    "l1_dtlb_entries": 96,
+    "l2_tlb_entries": 4096,
+    "lsu": {
+      "pipes": [
+        {
+          "port": "agu0",
+          "load": true,
+          "store": true
+        },
+        {
+          "port": "agu1",
+          "load": true,
+          "store": true
+        },
+        {
+          "port": "agu2",
+          "load": true,
+          "store": false
+        },
+        {
+          "port": "agu3",
+          "load": true,
+          "store": false
+        }
+      ],
+      "burst_loads": 4,
+      "burst_stores": 2,
+      "sustained_mem_uops": 4,
+      "sustained_writes": 2,
+      "bytes_per_cycle_modes": [
+        {
+          "read": 128,
+          "write": 64
+        }
+      ]
+    },
+    "load_to_use_cycles": {
+      "ptr_chase": 4,
+      "alu": 4,
+      "ldp_second_reg": 4,
+      "simd": 7,
+      "cross_line_penalty": 1
+    },
+    "stlf_rules": null,
+    "hierarchy": {
+      "l2_ways": 16,
+      "l2_latency_cycles": 13,
+      "l2_bytes_per_cycle": 64,
+      "slc_ways": 16,
+      "slc_latency_ns": 8.07,
+      "slc_bytes_per_cycle": 32,
+      "dram_latency_ns": 80,
+      "dram_efficiency": 0.85,
+      "tlb_l2_hit_cycles": 7,
+      "page_walk_cycles": 30,
+      "page_cross_penalty": 30,
+      "unaligned_penalty": 1
+    }
+  },
+  "clock": {
+    "peak_ghz": 5.7,
+    "base_ghz": 4.3,
+    "sustained_thermal_factor": 0.9
+  },
+  "provenance": {
+    "/frontend/decode_width": "spec",
+    "/frontend/dispatch_width": "spec",
+    "/ooo/rob_entries": "spec",
+    "/ooo/prf_int_64": "spec",
+    "/ooo/prf_fp_vec": "spec",
+    "/ooo/load_queue": "estimate",
+    "/ooo/store_queue": "estimate",
+    "/memory/l1d/size_kib": "spec",
+    "/memory/l2/size_kib": "spec",
+    "/memory/l2/latency_cycles": "spec",
+    "/memory/l1d/latency_cycles": "spec",
+    "/memory/l3_or_slc/latency_cycles": "spec",
+    "/x86_ext/uop_cache": "spec",
+    "/x86_ext/scheduler": "spec",
+    "/x86_ext/fma": "spec",
+    "/memory/l1i/ways": "estimate",
+    "/memory/l3_or_slc/size_kib": "estimate",
+    "/memory/l3_or_slc/ways": "estimate",
+    "/memory/dram_bandwidth_gbs": "estimate",
+    "/memory/l1_dtlb_entries": "estimate",
+    "/memory/l2_tlb_entries": "estimate",
+    "/memory/load_to_use_cycles/simd": "estimate",
+    "/memory/load_to_use_cycles/cross_line_penalty": "estimate",
+    "/memory/lsu": "estimate",
+    "/memory/hierarchy/slc_bytes_per_cycle": "estimate",
+    "/memory/hierarchy/dram_latency_ns": "estimate",
+    "/memory/hierarchy/dram_efficiency": "estimate",
+    "/memory/hierarchy/tlb_l2_hit_cycles": "estimate",
+    "/memory/hierarchy/page_walk_cycles": "estimate",
+    "/memory/hierarchy/page_cross_penalty": "estimate",
+    "/memory/hierarchy/unaligned_penalty": "estimate",
+    "/clock/peak_ghz": "estimate",
+    "/clock/base_ghz": "estimate",
+    "/clock/sustained_thermal_factor": "estimate",
+    "/ports": "estimate"
+  },
+  "x86_ext": {
+    "l1i_fetch_bytes_per_cycle": 64,
+    "predecode_width": null,
+    "decoders": {
+      "clusters": 2,
+      "per_cluster": 4,
+      "complex": null,
+      "simple": null,
+      "max_ops_per_instruction": null
+    },
+    "uop_cache": {
+      "name": "op_cache",
+      "entries": 6000,
+      "entries_max": 6250,
+      "width": 12,
+      "read_ports": 2,
+      "window_bytes": 64
+    },
+    "idq_entries": 144,
+    "loop_buffer": {
+      "enabled": null
+    },
+    "alloc_width": 8,
+    "retire_width": 8,
+    "scheduler": {
+      "model": "split",
+      "int_entries": 144,
+      "int_alu_entries": 88,
+      "int_agu_entries": 56,
+      "fp_entries": 114
+    },
+    "prf": {
+      "int": 240,
+      "vec": 384
+    },
+    "fma": {
+      "units_256": 2,
+      "units_512": 2,
+      "zmm_mode": "native"
+    },
+    "vector_mem_per_cycle": {
+      "width_bits": 512,
+      "loads": 2,
+      "stores": 1
+    },
+    "l1d_latency_cycles_range": [
+      4,
+      4
+    ],
+    "l1d_miss_slots": 124,
+    "l2_latency_cycles_range": [
+      12,
+      14
+    ],
+    "l3_latency_cycles_range": [
+      46,
+      46
+    ],
+    "l3_policy": "exclusive_victim",
+    "indexed_addressing": {
+      "effect": "unknown",
+      "notes": "uops.info shows no separate indexed measurement for the forms checked."
+    },
+    "uops_table": {
+      "arch": "ZEN5",
+      "path": "data/uops/ZEN5.json.gz"
+    },
+    "pipes": {
+      "selection": "least_loaded",
+      "fp_datapath_bits": 512,
+      "store_addr_ports": 2,
+      "vec_load": {
+        "ports": 2,
+        "bits": 512
+      },
+      "vec_store": {
+        "ports": 2,
+        "bits": 256
+      }
+    },
+    "latency_note": "Zen 5 latencies are uops.info measurements (e.g. 3c VFMADD231PD zmm, 1c VPSHUFB zmm); AMD's documented simple-SIMD latencies differ from these measurements for some forms.",
+    "store_forwarding": {
+      "cycles": 6,
+      "cross_line_extra": 5,
+      "fail_cycles": 13
+    }
+  }
+}

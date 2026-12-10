@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "archloop/simulators/x86/x86_ext.schema.json",
+  "title": "x86-64 extension block of an ArchLoop CPU profile",
+  "description": "The `x86_ext` object. Everything else in the profile follows cpu_profile.schema.json. Null means unknown.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "l1i_fetch_bytes_per_cycle", "predecode_width", "decoders", "uop_cache", "idq_entries",
+    "loop_buffer", "alloc_width", "retire_width", "scheduler", "prf", "fma", "vector_mem_per_cycle",
+    "l1d_latency_cycles_range", "l1d_miss_slots", "l2_latency_cycles_range", "l3_latency_cycles_range",
+    "l3_policy", "indexed_addressing", "uops_table"
+  ],
+  "properties": {
+    "latency_note": { "type": "string" },
+    "l2_miss_queue": { "$ref": "#/$defs/posint" },
+    "pipes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["selection", "fp_datapath_bits"],
+      "properties": {
+        "selection": { "enum": ["uica_skl", "uica_wide", "least_loaded"] },
+        "fp_datapath_bits": { "$ref": "#/$defs/posint" },
+        "store_addr_ports": { "$ref": "#/$defs/posint" },
+        "vec_load": { "$ref": "#/$defs/path" },
+        "vec_store": { "$ref": "#/$defs/path" }
+      }
+    },
+    "l1i_fetch_bytes_per_cycle": { "$ref": "#/$defs/posint" },
+    "predecode_width": { "$ref": "#/$defs/optint" },
+    "decoders": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clusters", "per_cluster", "complex", "simple"],
+      "properties": {
+        "clusters": { "$ref": "#/$defs/posint" },
+        "per_cluster": { "$ref": "#/$defs/posint" },
+        "complex": { "$ref": "#/$defs/optint" },
+        "simple": { "$ref": "#/$defs/optint" },
+        "max_ops_per_instruction": { "$ref": "#/$defs/optint" }
+      }
+    },
+    "uop_cache": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "entries", "width", "read_ports"],
+      "properties": {
+        "name": { "enum": ["dsb", "op_cache"] },
+        "entries": { "$ref": "#/$defs/posint" },
+        "entries_max": { "$ref": "#/$defs/posint" },
+        "width": { "$ref": "#/$defs/posint" },
+        "read_ports": { "$ref": "#/$defs/optint" },
+        "line_uops": { "$ref": "#/$defs/posint" },
+        "ways_per_32b": { "$ref": "#/$defs/posint" },
+        "max_branches_per_line": { "$ref": "#/$defs/posint" },
+        "window_bytes": { "$ref": "#/$defs/posint" }
+      }
+    },
+    "idq_entries": { "$ref": "#/$defs/optint" },
+    "loop_buffer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": ["boolean", "null"] },
+        "reason": { "type": "string" }
+      }
+    },
+    "alloc_width": { "$ref": "#/$defs/posint" },
+    "retire_width": { "$ref": "#/$defs/optint" },
+    "scheduler": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model"],
+      "properties": {
+        "model": { "enum": ["unified", "split"] },
+        "unified_entries": { "$ref": "#/$defs/posint" },
+        "int_entries": { "$ref": "#/$defs/posint" },
+        "int_alu_entries": { "$ref": "#/$defs/posint" },
+        "int_agu_entries": { "$ref": "#/$defs/posint" },
+        "fp_entries": { "$ref": "#/$defs/posint" }
+      }
+    },
+    "prf": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["int", "vec"],
+      "properties": {
+        "int": { "$ref": "#/$defs/posint" },
+        "vec": { "$ref": "#/$defs/posint" }
+      }
+    },
+    "fma": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["units_256", "units_512", "zmm_mode"],
+      "properties": {
+        "units_256": { "$ref": "#/$defs/posint" },
+        "units_512": { "type": "integer", "minimum": 0 },
+        "zmm_mode": { "enum": ["native", "double_pumped", "fused_off", "absent"] }
+      }
+    },
+    "vector_mem_per_cycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width_bits", "loads", "stores"],
+      "properties": {
+        "width_bits": { "enum": [256, 512] },
+        "loads": { "$ref": "#/$defs/posint" },
+        "stores": { "$ref": "#/$defs/posint" }
+      }
+    },
+    "l1d_latency_cycles_range": { "$ref": "#/$defs/range" },
+    "l1d_miss_slots": { "$ref": "#/$defs/optint" },
+    "l2_latency_cycles_range": { "$ref": "#/$defs/range" },
+    "l3_latency_cycles_range": { "$ref": "#/$defs/range" },
+    "l3_policy": { "enum": ["inclusive", "non_inclusive", "exclusive_victim"] },
+    "indexed_addressing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["effect", "notes"],
+      "properties": {
+        "effect": { "enum": ["unlamination", "fastpath_double", "none", "unknown"] },
+        "notes": { "type": "string" }
+      }
+    },
+    "store_forwarding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cycles", "cross_line_extra", "fail_cycles"],
+      "properties": {
+        "cycles": { "type": "number", "exclusiveMinimum": 0 },
+        "cross_line_extra": { "type": "number", "minimum": 0 },
+        "fail_cycles": { "type": "number", "exclusiveMinimum": 0 },
+        "fast_path_name": { "type": "string" },
+        "fast_cycles": { "type": "number", "exclusiveMinimum": 0 },
+        "sib_disabled_cycles": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "uops_table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arch", "path"],
+      "properties": {
+        "arch": { "enum": ["SKL", "SKX", "ADL-P", "ZEN4", "ZEN5"] },
+        "path": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "path": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ports", "bits"],
+      "properties": { "ports": { "$ref": "#/$defs/posint" }, "bits": { "$ref": "#/$defs/posint" } }
+    },
+    "posint": { "type": "integer", "minimum": 1 },
+    "optint": { "type": ["integer", "null"], "minimum": 0 },
+    "range": { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 2, "maxItems": 2 }
+  }
+}
