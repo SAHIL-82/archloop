@@ -27,8 +27,11 @@ from simulators.frontend.compiler_driver import (CompileError, CompileResult, Fo
                                                  find_llvm_mca)
 
 TRIPLE = "x86_64-unknown-linux-gnu"
+# There is no x86 sysroot here. These shims supply the part of <cstddef>, <cmath>, <vector> and the
+# other allowed headers that numeric kernels use; anything missing fails to compile.
+INCLUDE_DIR = Path(__file__).resolve().parent / "freestanding_inc"
 BASE_FLAGS = ["-std=c++17", "-O3", "-ffast-math", "-S", f"--target={TRIPLE}",
-              "-ffreestanding", "-nostdinc++"]
+              "-ffreestanding", "-nostdinc++", "-isystem", str(INCLUDE_DIR)]
 # Homebrew first so clang and llvm-mca come from the same LLVM release.
 CLANG_CANDIDATES = ("/opt/homebrew/opt/llvm/bin/clang++", "/usr/local/opt/llvm/bin/clang++")
 

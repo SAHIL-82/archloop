@@ -1,0 +1,48 @@
+// ArchLoop freestanding shim: x86-64 cross-compiles only. Compiled to assembly, never linked.
+#pragma once
+#include <type_traits>
+namespace std {
+template <class T> struct numeric_limits {
+    static_assert(is_integral_v<T>, "numeric_limits shim covers integer and floating-point types only");
+    static constexpr bool is_specialized = true;
+    static constexpr bool is_integer = true;
+    static constexpr bool is_signed = T(-1) < T(0);
+    static constexpr int digits = static_cast<int>(sizeof(T) * 8) - (is_signed ? 1 : 0);
+    static constexpr T max() noexcept { return static_cast<T>(~0ULL >> (64 - digits)); }
+    static constexpr T min() noexcept { return is_signed ? static_cast<T>(-max() - 1) : T(0); }
+    static constexpr T lowest() noexcept { return min(); }
+};
+template <> struct numeric_limits<bool> {
+    static constexpr bool is_specialized = true;
+    static constexpr bool is_integer = true;
+    static constexpr bool is_signed = false;
+    static constexpr int digits = 1;
+    static constexpr bool max() noexcept { return true; }
+    static constexpr bool min() noexcept { return false; }
+    static constexpr bool lowest() noexcept { return false; }
+};
+template <> struct numeric_limits<float> {
+    static constexpr bool is_specialized = true;
+    static constexpr bool is_integer = false;
+    static constexpr bool is_signed = true;
+    static constexpr int digits = __FLT_MANT_DIG__;
+    static constexpr float min() noexcept { return __FLT_MIN__; }
+    static constexpr float max() noexcept { return __FLT_MAX__; }
+    static constexpr float lowest() noexcept { return -__FLT_MAX__; }
+    static constexpr float epsilon() noexcept { return __FLT_EPSILON__; }
+    static constexpr float infinity() noexcept { return __builtin_inff(); }
+    static constexpr float quiet_NaN() noexcept { return __builtin_nanf(""); }
+};
+template <> struct numeric_limits<double> {
+    static constexpr bool is_specialized = true;
+    static constexpr bool is_integer = false;
+    static constexpr bool is_signed = true;
+    static constexpr int digits = __DBL_MANT_DIG__;
+    static constexpr double min() noexcept { return __DBL_MIN__; }
+    static constexpr double max() noexcept { return __DBL_MAX__; }
+    static constexpr double lowest() noexcept { return -__DBL_MAX__; }
+    static constexpr double epsilon() noexcept { return __DBL_EPSILON__; }
+    static constexpr double infinity() noexcept { return __builtin_inf(); }
+    static constexpr double quiet_NaN() noexcept { return __builtin_nan(""); }
+};
+}

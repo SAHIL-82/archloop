@@ -40,7 +40,10 @@ def test_profiles_are_grouped_by_family():
         "apple_m1_firestorm", "apple_m3_everest", "apple_m4_everest"]
     assert body["families"][0]["name"] == "Apple Silicon" and body["families"][-1]["name"] == "Reference"
     assert families["Reference"][0]["reference"] is True
-    assert body["coming_soon"] == ["x86-64", "Snapdragon X Elite", "Mobile ARM"]
+    assert body["families"][1]["name"] == "Intel / AMD x86-64"
+    assert [p["id"] for p in families["Intel / AMD x86-64"]] == [
+        "amd_zen4", "amd_zen5", "intel_raptor_cove", "intel_skylake"]
+    assert body["coming_soon"] == ["Snapdragon X Elite", "Mobile ARM"]
     m3 = families["Apple Silicon"][1]
     assert m3["isa"] == "aarch64" and m3["peak_ghz"] > m3["sustained_ghz"] and m3["calibration"] is None
 

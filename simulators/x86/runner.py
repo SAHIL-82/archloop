@@ -136,6 +136,49 @@ def _memory_warnings(source, profile, report, hazards) -> list:
     return warnings
 
 
+_WARNING_KINDS = {"alias_4k", "stlf_fail", "fsfp_disabled", "split_lock", "split_line"}
+
+
+def advisories(side: dict, profile: dict) -> list:
+    """Everything worth telling the user about one evaluated kernel, as {kind, severity, message, fix, cycles}."""
+    def note(kind, message, fix=None, cycles=0, severity=None):
+        return {"kind": kind, "severity": severity or ("warning" if kind in _WARNING_KINDS else "info"),
+                "message": message, "fix": fix, "cycles": cycles}
+
+    out = [note(h["kind"], h["message"], h.get("fix") or None, h.get("cycles") or 0) for h in side["hazards"]]
+    tlb = side["cache"] and side["cache"]["tlb"]["warning"]
+    if tlb:
+        out.append(note("tlb_reach", tlb, "back the arrays with 2 MiB huge pages", severity="warning"))
+    if profile["vendor"] == "Intel":
+        if side["unlaminated"]:
+            count = len(side["unlaminated"])
+            out.append(note("unlamination", f"unlamination: {count} instruction(s) with indexed addressing split into "
+                            f"extra uops at rename (first: {side['unlaminated'][0]})",
+                            "use base-only addressing: advance the pointer instead of indexing"))
+        if profile["isa"]["simd_bits"] < 512:
+            out.append(note("avx512_unavailable", f"{profile['core_name']} has no usable AVX-512: vectors are "
+                            "limited to 256 bits"))
+    return out
+
+
+def _skipped_note(reason: str) -> dict:
+    return {"kind": "memory_model_skipped", "severity": "warning", "cycles": 0, "fix": None,
+            "message": f"The selected working set was NOT modelled: {reason}. These figures assume all data "
+                       "is in L1 and are optimistic for larger data."}
+
+
+def _with_fallback(evaluate, working_set_bytes):
+    """(result, working set used, reason the memory model was skipped or None).
+
+    Only for addresses that are computed without loaded data (a vector counter, say). Pointer
+    chasing and indirect indexing still raise: an L1 estimate would be badly wrong for them.
+    """
+    try:
+        return evaluate(working_set_bytes), working_set_bytes, None
+    except cache_sim.AddressUnderivable as exc:
+        return evaluate(None), None, str(exc)
+
+
 def _evaluate(source, profile, work, iterations, require_work=True, **memory) -> dict:
     compiled = x86_compiler.compile_kernel(source, profile, extra_flags=mseries.REMARK_FLAGS, syntax="intel")
     loop = asm_parser.hot_loop(asm_parser.parse(compiled.asm, profile), profile)
@@ -154,7 +197,10 @@ def _evaluate(source, profile, work, iterations, require_work=True, **memory) ->
     sim = uica_tracer.simulate(loop, profile, iterations=iterations)
     per_element = steady.cycles_per_iter / work if work else None
     in_core = steady.bounds["in_core"]
+    unlaminated = [unit.instructions[0].text for unit in uops_db.build_units(loop.instructions, profile)
+                   if unit.unlaminated]
     return {
+        "unlaminated": unlaminated,
         "elements_per_iter": work, "work_source": source_of_work, "analytical": steady, "sim": sim,
         "roofline": {**steady.roofline, "cycles_per_element": per_element},
         "binding": steady.binding_bottleneck, "cycles_per_element": per_element,
@@ -171,15 +217,20 @@ def simulate_kernel(source: str, profile_name: str, work: int = None, working_se
                     pattern: str = "sequential") -> dict:
     """The keys of `compare.simulate_kernel`, plus `cache` and `hazards`. Runs nothing."""
     profile = profile_at(profile_name, clock_mode)
-    side = _evaluate(source, profile, work, iterations, require_work=False, working_set_bytes=working_set_bytes,
-                     page_bytes=page_bytes, dram_gbs=dram_gbs, pattern=pattern)
+    side, _, skipped = _with_fallback(
+        lambda size: _evaluate(source, profile, work, iterations, require_work=False, working_set_bytes=size,
+                               page_bytes=page_bytes, dram_gbs=dram_gbs, pattern=pattern), working_set_bytes)
+    notes = advisories(side, profile)
+    if skipped:
+        notes.insert(0, _skipped_note(skipped))
+        side["memory_warnings"] = [notes[0]["message"], *side["memory_warnings"]]
     per_element = side["cycles_per_element"]
     return {
         "profile": profile["id"], "clock_mode": clock_mode, "clock_ghz": profile["clock"]["peak_ghz"],
         "elements_per_iter": side["elements_per_iter"],
         "cycles_per_element": None if per_element is None else round(per_element, 4),
         "cyclone_cycles_per_element": None,
-        "roofline": side["roofline"], "cache": side["cache"], "hazards": side["hazards"],
+        "roofline": side["roofline"], "cache": side["cache"], "hazards": side["hazards"], "advisories": notes,
         "memory_warnings": side["memory_warnings"], "warnings": side["warnings"],
         **mseries.pipeline_view(side, profile, max_events),
     }
@@ -191,9 +242,21 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
     """Original against optimized, in the shape `compare.compare` returns."""
     profile = profile_at(profile_name, clock_mode)
     works = work_per_iter or (None, None)
-    memory = dict(working_set_bytes=working_set_bytes, page_bytes=page_bytes, dram_gbs=dram_gbs, pattern=pattern)
-    before = _evaluate(original_cpp, profile, works[0], iterations, **memory)
-    after = _evaluate(optimized_cpp, profile, works[1], iterations, **memory)
+    memory = dict(page_bytes=page_bytes, dram_gbs=dram_gbs, pattern=pattern)
+
+    def both(size):  # the two kernels must be compared under the same memory assumption
+        return (_evaluate(original_cpp, profile, works[0], iterations, working_set_bytes=size, **memory),
+                _evaluate(optimized_cpp, profile, works[1], iterations, working_set_bytes=size, **memory))
+
+    (before, after), working_set_bytes, skipped = _with_fallback(both, working_set_bytes)
+    notes = {}
+    for side_name, side in (("before", before), ("after", after)):
+        for each in advisories(side, profile):
+            key = (each["kind"], each["message"])
+            notes[key] = {**each, "side": "both" if key in notes else side_name}
+    notes = list(notes.values())
+    if skipped:
+        notes.insert(0, {**_skipped_note(skipped), "side": "both"})
     speedup = before["cycles_per_element"] / after["cycles_per_element"]
     band, band_source = mseries.speedup_band(None)
     where = (f"{working_set_bytes} byte working set with synthesized addresses" if working_set_bytes
@@ -212,7 +275,8 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
         "cyclone_comparison": None,
         "model_agreement": {"original_pct_diff": round(100 * before["model_disagreement"], 2),
                             "optimized_pct_diff": round(100 * after["model_disagreement"], 2)},
-        "memory_warnings": sorted(set(before["memory_warnings"] + after["memory_warnings"])),
+        "memory_warnings": ([notes[0]["message"]] if skipped else [])
+        + sorted(set(before["memory_warnings"] + after["memory_warnings"])),
         "roofline": {"before": before["roofline"], "after": after["roofline"]},
         "calibration": None,
     }
@@ -227,6 +291,7 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
     return {
         "profile": profile["id"], "speedup": round(speedup, 3), "verification_card": card,
         "original": summary(before), "optimized": summary(after), "trace": after["sim"].trace(card),
+        "advisories": notes,
         "warnings": sorted(set(before["warnings"] + after["warnings"])),
         "pipelines": {"before": mseries.pipeline_view(before, profile),
                       "after": mseries.pipeline_view(after, profile)},

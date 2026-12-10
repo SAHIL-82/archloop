@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { Card, Mono } from '../ui/ui'
 import type { CompareResp, Pipeline } from './api'
 
-const GROUPS = [
+const groups = (x86: boolean) => [
   { kind: 'int', label: 'INT ALUs' },
   { kind: 'lsu', label: 'LSU Load / Store' },
-  { kind: 'fp_simd', label: '128-bit NEON FP / SIMD' },
+  { kind: 'fp_simd', label: x86 ? 'SSE / AVX FP / SIMD' : '128-bit NEON FP / SIMD' },
 ]
 
 function Bar({ label, value, max, text }: { label: string; value: number; max: number; text: string }) {
@@ -94,7 +94,7 @@ export function PipelineView({ result }: { result: CompareResp }) {
         {roof && ` · ${roof.dram_gb_per_s} GB/s DRAM`}
       </p>
       <div className="grid gap-5 lg:grid-cols-3">
-        {GROUPS.map((g) => (
+        {groups(result.arch === 'x86_64').map((g) => (
           <div key={g.kind} className="space-y-1">
             <p className="eyebrow mb-1.5">{g.label}</p>
             {p.ports.filter((port) => port.kind === g.kind).map((port) => (

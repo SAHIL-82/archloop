@@ -1,7 +1,6 @@
 """Registry of x86-64 profiles. Each is a base-schema CPU profile plus one `x86_ext` block.
 
-Separate from `simulators.profiles.loader` so the AArch64 registry and the public API stay
-unchanged until the x86 engine exists.
+`simulators.profiles.loader` includes these in the public registry; the x86-only checks live here.
 """
 import copy
 import json

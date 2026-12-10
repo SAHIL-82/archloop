@@ -221,6 +221,27 @@ def parse(asm: str, profile: dict) -> list:
     return blocks
 
 
+def _reaches(blocks: list, position: dict, start: int, end: int) -> bool:
+    """Can control flow from block `start` to block `end` without leaving that range?"""
+    seen, todo = set(), [start]
+    while todo:
+        k = todo.pop()
+        if k == end:
+            return True
+        if k in seen or not start <= k <= end:
+            continue
+        seen.add(k)
+        last = blocks[k].instructions[-1] if blocks[k].instructions else None
+        if last is None or not (last.is_branch or last.mnemonic == "ret"):
+            todo.append(k + 1)
+        elif last.is_branch:
+            if last.operands and last.operands[-1].text in position:
+                todo.append(position[last.operands[-1].text])
+            if last.mnemonic != "jmp":
+                todo.append(k + 1)
+    return False
+
+
 def find_loops(blocks: list) -> list:
     """Loops closed by a backward branch, hottest first (nesting depth, then vector work)."""
     position = {b.label: k for k, b in enumerate(blocks) if b.label}
@@ -232,9 +253,12 @@ def find_loops(blocks: list) -> list:
         start = position.get(target)
         if start is None or start > k or blocks[start].symbol != block.symbol:
             continue
+        if not _reaches(blocks, position, start, k):
+            continue  # a backward jump to shared exit code
         head = blocks[start]
         depth = max((int(m.group(1)) for c in head.comments if (m := _DEPTH.search(c))), default=0)
-        loops[start] = Loop(head.label, head.symbol, blocks[start:k + 1], depth)  # widest back edge wins
+        body = [b for b in blocks[start:k + 1] if not (b.instructions and b.instructions[-1].mnemonic == "ret")]
+        loops[start] = Loop(head.label, head.symbol, body, depth)  # widest back edge wins
 
     def heat(loop):
         vector = sum(any(o.kind in uops_db.VECTOR_KINDS for o in i.operands) for i in loop.instructions)

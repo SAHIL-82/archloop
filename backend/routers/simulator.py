@@ -21,6 +21,7 @@ from simulators.engine import compare as sim  # noqa: E402
 from simulators.engine.trace_gen import TraceUnknown  # noqa: E402
 from simulators.frontend.compiler_driver import CompileError  # noqa: E402
 from simulators.profiles.loader import get_profile, list_profiles  # noqa: E402
+from simulators.x86 import runner as x86_sim  # noqa: E402
 
 router = APIRouter(prefix="/api/simulator", tags=["simulator"])
 
@@ -30,9 +31,13 @@ KERNEL_HEADERS = custom_cpp.ALLOWED_HEADERS | {"climits"}
 ENTRY_POINTS = ("run_candidate_soa", "baseline_kernel", "negative_control")
 TYPES_INCLUDE = '#include "telemetry_types.hpp"'
 
-FAMILY_LABELS = {"apple_silicon": "Apple Silicon", "intel_x86_64": "x86-64", "amd_x86_64": "x86-64",
-                 "x86_64": "x86-64", "snapdragon": "Snapdragon X Elite", "arm_mobile": "Mobile ARM"}
-PLANNED = ("x86-64", "Snapdragon X Elite", "Mobile ARM")
+X86_LABEL = "Intel / AMD x86-64"
+FAMILY_LABELS = {"apple_silicon": "Apple Silicon", "intel_x86": X86_LABEL, "amd_x86": X86_LABEL,
+                 "snapdragon": "Snapdragon X Elite", "arm_mobile": "Mobile ARM"}
+FAMILY_ORDER = ("Apple Silicon", X86_LABEL)
+PLANNED = ("Snapdragon X Elite", "Mobile ARM")
+X86_BADGE = "Model Estimate — Uncalibrated"
+X86_PROVENANCE = "Model estimate — uncalibrated (public specifications and uops.info tables)"
 
 _busy = threading.Lock()  # one simulation at a time: they are CPU bound
 
@@ -52,6 +57,7 @@ class CompareReq(BaseModel):
     working_set_bytes: int | None = None
     mode: str = "peak"
     work_per_iter: list[int] | None = None
+    include_trace: bool = False  # adds the archloop-sim-trace document of the optimized kernel
 
 
 class Rejected(ValueError):
@@ -139,8 +145,25 @@ def _selectable_profile(profile_id: str) -> dict:
     return profile
 
 
-def _check_request(profile_id, working_set_bytes, mode, work):
-    _selectable_profile(profile_id)
+def _is_x86(profile: dict) -> bool:
+    return profile["isa"]["arch"] == "x86_64"
+
+
+def _engine(profile: dict):
+    """The module whose `simulate_kernel` and `compare` model this processor."""
+    return x86_sim if _is_x86(profile) else sim
+
+
+def _provenance(profile: dict, calibration) -> str:
+    if _is_x86(profile):
+        return X86_PROVENANCE
+    if calibration:
+        return f"Measured on {calibration['host']}"
+    return "No hardware measurements exist for this processor"
+
+
+def _check_request(profile_id, working_set_bytes, mode, work) -> dict:
+    profile = _selectable_profile(profile_id)
     if mode not in ("peak", "sustained"):
         raise Rejected("mode must be 'peak' or 'sustained'")
     low, high = WORKING_SET_RANGE
@@ -148,6 +171,7 @@ def _check_request(profile_id, working_set_bytes, mode, work):
         raise Rejected(f"working_set_bytes must be between {low} and {high}")
     if work is not None and not all(0 < w <= 4096 for w in work):
         raise Rejected("work_per_iter must be between 1 and 4096")
+    return profile
 
 
 def _guarded(action):
@@ -184,8 +208,11 @@ def profiles():
             "reference": reference,
             "calibration_status": "measured" if calibration else p["calibration_status"],
             "calibration": calibration,
+            "arch_group": "reference" if reference else "x86_64" if _is_x86(p) else p["family"],
+            "provenance": _provenance(p, calibration),
         })
-    ordered = sorted(families, key=lambda name: (name == "Reference", name != "Apple Silicon", name))
+    rank = {name: position for position, name in enumerate(FAMILY_ORDER)}
+    ordered = sorted(families, key=lambda name: (name == "Reference", rank.get(name, len(rank)), name))
     return {"families": [{"name": name, "profiles": families[name]} for name in ordered],
             "coming_soon": [name for name in PLANNED if name not in families]}
 
@@ -194,11 +221,12 @@ def profiles():
 def run(req: RunReq):
     def action():
         work = None if req.work_per_iter is None else [req.work_per_iter]
-        _check_request(req.profile_id, req.working_set_bytes, req.mode, work)
+        profile = _check_request(req.profile_id, req.working_set_bytes, req.mode, work)
         source, entry = prepare(req.cpp_code)
-        view = sim.simulate_kernel(source, req.profile_id, work=req.work_per_iter,
-                                   working_set_bytes=req.working_set_bytes, clock_mode=req.mode)
-        return {**view, "entry": entry}
+        view = _engine(profile).simulate_kernel(source, req.profile_id, work=req.work_per_iter,
+                                                working_set_bytes=req.working_set_bytes, clock_mode=req.mode)
+        extra = {"arch": "x86_64", "calibration_badge": X86_BADGE} if _is_x86(profile) else {}
+        return {**view, "entry": entry, **extra}
 
     return _guarded(action)
 
@@ -208,13 +236,18 @@ def compare(req: CompareReq):
     def action():
         if req.work_per_iter is not None and len(req.work_per_iter) != 2:
             raise Rejected("work_per_iter must be [original, optimized]")
-        _check_request(req.profile_id, req.working_set_bytes, req.mode, req.work_per_iter)
+        profile = _check_request(req.profile_id, req.working_set_bytes, req.mode, req.work_per_iter)
         original, original_entry = prepare(req.original_cpp)
         optimized, optimized_entry = prepare(req.optimized_cpp)
-        result = sim.compare(original, optimized, req.profile_id, working_set_bytes=req.working_set_bytes,
-                             clock_mode=req.mode,
-                             work_per_iter=tuple(req.work_per_iter) if req.work_per_iter else None)
+        result = _engine(profile).compare(
+            original, optimized, req.profile_id, working_set_bytes=req.working_set_bytes, clock_mode=req.mode,
+            work_per_iter=tuple(req.work_per_iter) if req.work_per_iter else None)
         card = result["verification_card"]
+        extra = {"trace": result["trace"]} if req.include_trace else {}
+        if _is_x86(profile):
+            extra.update(arch="x86_64", calibration_badge=X86_BADGE, advisories=result["advisories"],
+                         hazards={"before": result["original"]["hazards"], "after": result["optimized"]["hazards"]},
+                         cache={"before": result["original"]["cache"], "after": result["optimized"]["cache"]})
         return {
             "profile": result["profile"], "mode": req.mode,
             "speedup_range": card["predicted_speedup_range"],
@@ -233,6 +266,7 @@ def compare(req: CompareReq):
             "entry": {"original": original_entry, "optimized": optimized_entry},
             "pipelines": result["pipelines"],
             "warnings": result["warnings"],
+            **extra,
         }
 
     return _guarded(action)

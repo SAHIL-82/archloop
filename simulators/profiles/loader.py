@@ -1,4 +1,4 @@
-"""Registry of CPU profiles: every *.json next to this file, schema-validated."""
+"""Registry of CPU profiles: every *.json next to this file plus the x86-64 set, schema-validated."""
 import copy
 import json
 from functools import lru_cache
@@ -49,6 +49,10 @@ def _registry() -> dict:
         if profile["id"] != path.stem:
             raise ProfileError(f"{path.name}: id {profile['id']!r} must match the filename")
         registry[profile["id"]] = profile
+    from simulators.x86 import profile_loader as x86  # imported here: it imports this module
+
+    for profile_id in x86.list_profiles():
+        registry[profile_id] = x86.get_profile(profile_id)  # validated against the schema plus x86_ext
     return registry
 
 

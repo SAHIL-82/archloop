@@ -46,8 +46,8 @@ def test_registry_lists_the_four_targets():
         profile_loader.get_profile("znver9")
 
 
-def test_x86_profiles_stay_out_of_the_arm_registry():
-    assert not set(arm_loader.list_profiles()) & set(PROFILE_IDS)
+def test_x86_profiles_are_in_the_public_registry():
+    assert set(PROFILE_IDS) <= set(arm_loader.list_profiles())
 
 
 @pytest.mark.parametrize("pid", PROFILE_IDS)
@@ -212,6 +212,8 @@ def test_intel_profiles_refuse_512_bit():
 
 
 @needs_clang
-def test_standard_headers_are_not_available():
-    with pytest.raises(x86_compiler.CompileError):
-        x86_compiler.compile_kernel("#include <cstddef>\n" + DOT, profile_loader.get_profile("amd_zen4"))
+def test_standard_headers_come_only_from_the_shims():
+    profile = profile_loader.get_profile("amd_zen4")
+    assert x86_compiler.compile_kernel("#include <cstddef>\n" + DOT, profile).asm
+    with pytest.raises(x86_compiler.CompileError):  # no sysroot, and no shim for this one
+        x86_compiler.compile_kernel("#include <cstdio>\n" + DOT, profile)

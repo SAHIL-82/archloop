@@ -23,7 +23,8 @@ function SimulatorPanel({ original, optimized }: { original: string; optimized: 
     simulatorApi.profiles().then((p) => {
       setProfiles(p)
       const usable = p.families.flatMap((f) => f.profiles).filter((x) => !x.reference)
-      setProfileId((usable.find((x) => x.calibration) ?? usable[0])?.id ?? '')
+      // Apple Silicon stays the default: the measured profile if there is one, else the first listed.
+      setProfileId((usable.find((x) => x.calibration) ?? usable.find((x) => x.arch_group === 'apple_silicon') ?? usable[0])?.id ?? '')
     }).catch((e) => setError(bannerFromError('Could not load processor profiles', toApiError(e, 'GET /api/simulator/profiles'))))
   }, [])
 

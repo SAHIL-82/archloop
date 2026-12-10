@@ -1,0 +1,24 @@
+// ArchLoop freestanding shim: x86-64 cross-compiles only. Compiled to assembly, never linked.
+#pragma once
+#include <type_traits>
+namespace std {
+template <class I, class T> T accumulate(I first, I last, T init) {
+    for (; first != last; ++first) init = init + *first;
+    return init;
+}
+template <class I, class T, class F> T accumulate(I first, I last, T init, F f) {
+    for (; first != last; ++first) init = f(init, *first);
+    return init;
+}
+template <class I, class T> T reduce(I first, I last, T init) { return accumulate(first, last, init); }
+template <class I, class J, class T> T inner_product(I first, I last, J second, T init) {
+    for (; first != last; ++first, ++second) init = init + *first * *second;
+    return init;
+}
+template <class I, class J, class T> T transform_reduce(I first, I last, J second, T init) {
+    return inner_product(first, last, second, init);
+}
+template <class I, class T> void iota(I first, I last, T value) {
+    for (; first != last; ++first, ++value) *first = value;
+}
+}

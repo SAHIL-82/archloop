@@ -242,6 +242,35 @@ def _step(instruction, register: str):
     return None
 
 
+class AddressUnderivable(TraceUnknown):
+    """An address stride cannot be derived, although no loaded value feeds the address."""
+
+
+def _from_loaded_data(instructions: list, position: int, register: str) -> bool:
+    """Does `register`, as read at `position`, derive from a load the loop makes?"""
+    seen, todo = set(), [(position, register)]
+    while todo:
+        position, register = todo.pop()
+        for back in range(1, len(instructions) + 1):
+            at = (position - back) % len(instructions)
+            writer = instructions[at]
+            if register in writer.writes:
+                if at not in seen:
+                    seen.add(at)
+                    if writer.is_load:
+                        return True
+                    todo += [(at, name) for name in list(writer.data_reads) + list(writer.addr_regs)]
+                break
+    return False
+
+
+def _data_dependent(instructions: list) -> bool:
+    return any(_from_loaded_data(instructions, position, uops_db.register(name)[0])
+               for position, i in enumerate(instructions)
+               if i.mem and i.mnemonic not in ("lea", "nop") and (i.is_load or i.is_store)
+               for name in (i.mem.base, i.mem.index) if name and name != "rip")
+
+
 def streams_from_loop(loop, working_set_bytes: int, arrays: dict = None) -> list:
     """Streams for a loop whose address registers only advance by constants.
 
@@ -258,7 +287,8 @@ def streams_from_loop(loop, working_set_bytes: int, arrays: dict = None) -> list
                 if register in instruction.writes:
                     step = _step(instruction, register)
                     if step is None:
-                        raise TraceUnknown(f"{register} is loaded or computed in the loop: {instruction.text}")
+                        kind = TraceUnknown if _data_dependent(instructions) else AddressUnderivable
+                        raise kind(f"{register} is loaded or computed in the loop: {instruction.text}")
                     changes.append((position, step))
             updates[register] = changes
         return updates[register]

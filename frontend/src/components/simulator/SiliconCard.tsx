@@ -1,5 +1,5 @@
 import { Badge, Card, Mono } from '../ui/ui'
-import type { CompareResp } from './api'
+import type { Advisory, CompareResp } from './api'
 
 function verdict(r: CompareResp) {
   if (r.directional_confidence === 'WithinNoise') return { tone: 'neutral' as const, text: 'Within Modeling Noise' }
@@ -9,6 +9,28 @@ function verdict(r: CompareResp) {
 }
 
 const pct = (n: number) => `${Math.round(n)}%`
+
+const SIDES = { before: 'original', after: 'optimized', both: 'both' }
+
+function Advisories({ items }: { items: Advisory[] }) {
+  return (
+    <div className="rounded-lg border border-line bg-raised p-4">
+      <p className="eyebrow mb-1.5">x86 load/store &amp; memory advisories</p>
+      {items.length === 0 && <p className="text-sm text-mute">None for these kernels.</p>}
+      <ul className="max-h-64 space-y-2 overflow-y-auto">
+        {items.map((a) => (
+          <li key={`${a.side}-${a.kind}-${a.message}`} className="text-xs text-body">
+            <Badge tone={a.severity === 'warning' ? 'warn' : 'neutral'} className="mr-1.5">{a.kind.replaceAll('_', ' ')}</Badge>
+            {a.side && <span className="mr-1.5 text-mute">{SIDES[a.side]}</span>}
+            <span className="break-words">{a.message}</span>
+            {a.cycles > 0 && <Mono className="ml-1 text-ink">({a.cycles} cycles)</Mono>}
+            {a.fix && <span className="block text-mute">Fix: {a.fix}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
 export function SiliconCard({ result }: { result: CompareResp }) {
   const v = verdict(result)
@@ -52,23 +74,30 @@ export function SiliconCard({ result }: { result: CompareResp }) {
             </>
           ) : (
             <>
-              <Badge tone="warn">Uncalibrated profile</Badge>
-              <p className="mt-2 text-xs text-body">No hardware measurements exist for this processor.</p>
+              <Badge tone="warn">{result.calibration_badge ?? 'Uncalibrated profile'}</Badge>
+              <p className="mt-2 text-xs text-body">
+                No hardware measurements exist for this processor.
+                {result.arch === 'x86_64' && ' Figures come from public specifications and uops.info tables.'}
+              </p>
             </>
           )}
         </div>
-        <div className="rounded-lg border border-line bg-raised p-4">
-          <p className="eyebrow mb-1.5">Stock LLVM CycloneModel</p>
-          <p className="text-sm text-ink">
-            Implies <Mono>{stock.implied_speedup}×</Mono>. Its cycle counts differ from this model by{' '}
-            <Mono>{stock.overprediction_pct_original > 0 ? '+' : ''}{stock.overprediction_pct_original}%</Mono> before and{' '}
-            <Mono>{stock.overprediction_pct_optimized > 0 ? '+' : ''}{stock.overprediction_pct_optimized}%</Mono> after.
-          </p>
-          <p className="mt-1 text-xs text-mute">LLVM schedules recent Apple cores with a 2013 A7 model.</p>
-        </div>
+        {stock ? (
+          <div className="rounded-lg border border-line bg-raised p-4">
+            <p className="eyebrow mb-1.5">Stock LLVM CycloneModel</p>
+            <p className="text-sm text-ink">
+              Implies <Mono>{stock.implied_speedup}×</Mono>. Its cycle counts differ from this model by{' '}
+              <Mono>{stock.overprediction_pct_original > 0 ? '+' : ''}{stock.overprediction_pct_original}%</Mono> before and{' '}
+              <Mono>{stock.overprediction_pct_optimized > 0 ? '+' : ''}{stock.overprediction_pct_optimized}%</Mono> after.
+            </p>
+            <p className="mt-1 text-xs text-mute">LLVM schedules recent Apple cores with a 2013 A7 model.</p>
+          </div>
+        ) : (
+          <Advisories items={result.advisories ?? []} />
+        )}
       </div>
 
-      {result.memory_warnings.length > 0 && (
+      {!result.advisories && result.memory_warnings.length > 0 && (
         <p className="mt-3 text-sm text-warn">{result.memory_warnings.join(', ')}</p>
       )}
       <p className="mt-3 text-xs text-mute">{result.calibration_note}</p>
