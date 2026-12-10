@@ -130,6 +130,13 @@
             "null"
           ]
         },
+        "speedup_band_pct": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "speedup_band_source": {
+          "type": "string"
+        },
         "work_per_iter": {
           "type": [
             "object",

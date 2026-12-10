@@ -14,24 +14,26 @@
   "peak_ghz": 4.056,
   "metrics": {
     "kernels": 15,
-    "mape_l1_compute_pct": 28.401654572983023,
-    "mape_all_pct": 24.855360132567412,
-    "sim_mape_l1_compute_pct": 28.56537542625677,
+    "mape_l1_compute_pct": 25.629245242148738,
+    "mape_all_pct": 23.92790018957214,
+    "sim_mape_l1_compute_pct": 25.792966095422486,
     "cyclone_mape_l1_compute_pct": 81.40056935291297,
-    "kendall_tau": 0.8911145902927308,
+    "kendall_tau": 0.9030828858565616,
     "directional_correct": 4,
     "directional_pairs": 4,
     "pairs": {
       "dot": {
         "predicted_speedup": 1.500009375058594,
         "measured_speedup": 1.2242802750314106,
+        "speedup_error_pct": 22.52173016673893,
         "predicted": "faster",
         "measured": "faster",
         "agrees": true
       },
       "four_pass": {
-        "predicted_speedup": 2.2904470588235295,
+        "predicted_speedup": 3.053929411764706,
         "measured_speedup": 1.7444493541467259,
+        "speedup_error_pct": 75.06552451667449,
         "predicted": "faster",
         "measured": "faster",
         "agrees": true
@@ -39,6 +41,7 @@
       "gemm": {
         "predicted_speedup": 32.0,
         "measured_speedup": 12.792202082557065,
+        "speedup_error_pct": 150.15239591652417,
         "predicted": "faster",
         "measured": "faster",
         "agrees": true
@@ -46,6 +49,7 @@
       "scalar_int": {
         "predicted_speedup": 7.111111111111111,
         "measured_speedup": 5.98506928526349,
+        "speedup_error_pct": 18.814181961438177,
         "predicted": "faster",
         "measured": "faster",
         "agrees": true
@@ -170,14 +174,14 @@
       "name": "saxpy_l1",
       "group": "l1_compute",
       "pair": null,
-      "predicted": 0.25,
-      "simulated": 0.25,
+      "predicted": 0.1875,
+      "simulated": 0.1875,
       "cyclone": 0.25,
       "measured": 0.194486208,
-      "error_pct": 28.543819415719188,
+      "error_pct": -3.5921354382106077,
       "measured_gflops": 38.818485267603144,
-      "predicted_gflops": 32.448,
-      "binding": "store_ports",
+      "predicted_gflops": 43.263999999999996,
+      "binding": "load_ports",
       "effective_ghz": 3.77483,
       "throttle_suspect": false,
       "spread_pct": 0.0205,
@@ -251,14 +255,14 @@
         "four_pass",
         "optimized"
       ],
-      "predicted": 0.25,
+      "predicted": 0.1875,
       "simulated": null,
       "cyclone": 0.25,
       "measured": 0.231530219,
-      "error_pct": 7.9772658099545914,
+      "error_pct": -19.017050642534056,
       "measured_gflops": 32.654484726246466,
-      "predicted_gflops": 32.448,
-      "binding": "store_ports",
+      "predicted_gflops": 43.263999999999996,
+      "binding": "load_ports",
       "effective_ghz": 3.78025,
       "throttle_suspect": false,
       "spread_pct": 0.0942,
@@ -339,7 +343,7 @@
       "error_pct": -35.27992255440205,
       "measured_gflops": 48.94365248714921,
       "predicted_gflops": 81.12,
-      "binding": "store_ports",
+      "binding": "fp_ports",
       "effective_ghz": 3.78118,
       "throttle_suspect": false,
       "spread_pct": 5.67,
@@ -358,7 +362,7 @@
       "group": "memory",
       "pair": null,
       "predicted": 0.3750125,
-      "simulated": 0.34895625,
+      "simulated": 0.35416875,
       "cyclone": 0.375,
       "measured": 0.266970011,
       "error_pct": 40.46989719755452,
@@ -459,5 +463,6 @@
         "RETIRE_UOP": 1.12594604
       }
     }
-  ]
+  ],
+  "repredicted": "2026-12-10T13:20:36+00:00"
 }

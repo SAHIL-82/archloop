@@ -165,7 +165,9 @@ def test_address_writeback_does_not_wait_for_store_data():
     profile = loader.get_profile(M1)
     steady = analytical.analyze(saxpy, profile)
     assert steady.bounds["precedence"] == pytest.approx(1.0)  # only the pointer and counter updates
-    assert steady.binding_bottleneck == "store_ports"  # 32 B/iter at 16 B/cycle
+    # 64 B read + 32 B written per iteration: 1.5 cycles, blending the 48+16 and 32+32 modes
+    assert steady.cycles_per_iter == pytest.approx(1.5, abs=0.01)
+    assert steady.binding_bottleneck in ("load_ports", "store_ports")
     assert steady.dispatch_uops == 6  # writeback shares its instruction's slot
     assert ooo_sim.simulate(saxpy, profile).cycles_per_iter == pytest.approx(steady.cycles_per_iter, rel=0.05)
 
@@ -255,7 +257,7 @@ def test_compare_naive_against_eight_accumulators():
     card = result["verification_card"]
     assert card["work_per_iter"]["original"] == 1 and card["work_per_iter"]["optimized"] == 32
     assert result["speedup"] == pytest.approx(24.0, rel=0.02)  # 4 c/elem -> 1/6 c/elem
-    assert card["predicted_speedup_range"] == [pytest.approx(24 * 0.85, 0.02), pytest.approx(24 * 1.15, 0.02)]
+    assert card["predicted_speedup_range"] == [18, 30]  # +/-25% uncalibrated, 2 significant figures
     assert card["directional_confidence"] == "High"
     assert (card["bottleneck_before"], card["bottleneck_after"]) == ("dependency_chain", "load_ports")
     assert card["functional_status"] == "not_run"

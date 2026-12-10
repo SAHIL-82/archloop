@@ -28,6 +28,8 @@ def summary_for(profile_id: str):
             "kendall_tau": float(m["kendall_tau"]),
             "directional_correct": int(m["directional_correct"]),
             "directional_pairs": int(m["directional_pairs"]),
+            "cyclone_mape_l1_compute_pct": (None if m.get("cyclone_mape_l1_compute_pct") is None
+                                            else float(m["cyclone_mape_l1_compute_pct"])),
         }
     except (OSError, ValueError, KeyError, TypeError):
         return None

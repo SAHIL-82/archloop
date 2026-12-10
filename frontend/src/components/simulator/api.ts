@@ -1,0 +1,62 @@
+import { API_BASE, ApiError } from '../../api/client'
+
+export interface Calibration {
+  host: string; mode: string; date: string; kernels: number
+  mape_l1_compute_pct: number; mape_all_pct: number; kendall_tau: number
+  directional_correct: number; directional_pairs: number; cyclone_mape_l1_compute_pct: number | null
+}
+export interface Profile {
+  id: string; vendor: string; core: string; isa: string; peak_ghz: number; sustained_ghz: number | null
+  reference: boolean; calibration_status: string; calibration: Calibration | null
+}
+export interface ProfilesResp { families: { name: string; profiles: Profile[] }[]; coming_soon: string[] }
+
+export interface TimelineEvent { c: number; kind: string; seq: number; pipe?: number; latency?: number; reason?: string }
+export interface Pipeline {
+  cycles_per_iter: number; sim_cycles_per_iter: number; ipc: number; instructions: number
+  bottleneck: string; bounds: Record<string, number>; critical_chain: string[]
+  ports: { id: string; kind: string; pressure_pct: number }[]
+  stalls: Record<string, number>; unmodeled: string[]
+  timeline: { instructions: { seq: number; text: string }[]; events: TimelineEvent[] }
+}
+export interface Roofline { regime: string; attainable_gflops: number; dram_gb_per_s: number }
+export interface CompareResp {
+  profile: string; mode: Mode
+  speedup_range: [number, number]; speedup_band_pct: number; speedup_band_source: string
+  directional_confidence: 'High' | 'Medium' | 'WithinNoise'; direction: 'faster' | 'slower' | 'same'
+  bottleneck_before: string; bottleneck_after: string
+  cyclone_baseline_comparison: { implied_speedup: number; overprediction_pct_original: number; overprediction_pct_optimized: number }
+  calibration_summary: Calibration | null; calibration_note: string; functional_status: string
+  memory_warnings: string[]; roofline: { before: Roofline; after: Roofline } | null
+  entry: { original: string | null; optimized: string | null }
+  pipelines: { before: Pipeline; after: Pipeline }
+}
+export type Mode = 'peak' | 'sustained'
+
+async function request<T>(path: string, body?: unknown): Promise<T> {
+  const endpoint = `${body ? 'POST' : 'GET'} ${path}`
+  let res: Response
+  try {
+    res = await fetch(API_BASE + path, body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : undefined)
+  } catch (e) {
+    throw new ApiError(`Cannot reach backend at ${API_BASE}`, endpoint, null, [], String(e))
+  }
+  const text = await res.text()
+  let json: unknown = null
+  try { json = JSON.parse(text) } catch { /* handled below */ }
+  if (!res.ok || json === null) {
+    const message = (json as { error?: unknown } | null)?.error
+    throw new ApiError(typeof message === 'string' ? message : `HTTP ${res.status}`, endpoint, res.status, [], text.slice(0, 8000))
+  }
+  return json as T
+}
+
+export const simulatorApi = {
+  profiles: () => request<ProfilesResp>('/api/simulator/profiles'),
+  compare: (body: {
+    profile_id: string; original_cpp: string; optimized_cpp: string
+    working_set_bytes: number; mode: Mode; work_per_iter?: [number, number]
+  }) => request<CompareResp>('/api/simulator/compare', body),
+}

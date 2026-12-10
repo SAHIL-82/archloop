@@ -238,7 +238,7 @@ def test_cache_blocking_escapes_the_dram_wall():
     assert before["regime"] == "DRAM_BW_BOUND" and after["regime"] in ("L1_BOUND", "COMPUTE_BOUND")
     assert before["dram_bytes"] == pytest.approx(4 * after["dram_bytes"], rel=0.02)
     assert before["elements"] == after["elements"] == 16 * MIB
-    assert result["speedup"] == pytest.approx(2.12, rel=0.05)
+    assert result["speedup"] == pytest.approx(2.83, rel=0.05)
     assert card["directional_confidence"] == "High"
     assert card["functional_status"] == "not_run"
     validate_trace(result["trace"])

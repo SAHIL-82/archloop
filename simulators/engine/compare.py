@@ -4,6 +4,8 @@ By default nothing is executed. address_source="native" runs both kernels, sandb
 only to record their memory addresses; results are never checked, so
 `functional_status` stays "not_run".
 """
+import copy
+import math
 import re
 
 from ..calibration import report as calibration_report
@@ -13,7 +15,8 @@ from . import analytical, ooo_sim, trace_gen
 from .memory import CacheHierarchyOracle, CacheModel
 
 BASELINE_PROFILE = "llvm_cyclone_baseline"
-BAND = 0.15
+DEFAULT_BAND = 0.25  # for profiles with no calibration report
+MAX_BAND = 0.9       # keeps the low end of a range above zero
 NOISE = 0.05
 # -Rpass takes a single regex: a second flag would replace the first.
 REMARK_FLAGS = ["-Rpass=loop-(vectorize|unroll)"]
@@ -62,13 +65,19 @@ def work_per_iteration(loop, remarks: str):
     raise WorkUnknown("no vectorizer remarks (hand-written SIMD or unusual loop shape)")
 
 
-def _evaluate(source, profile, baseline, work, iterations, working_set, address_source, driver):
+def _evaluate(source, profile, baseline, work, iterations, working_set, address_source, driver,
+              require_work=True):
     compiled = compiler_driver.compile_kernel(source, profile, extra_flags=REMARK_FLAGS)
     loop = aarch64_parser.hot_loop(aarch64_parser.parse_asm(compiled.asm, profile))
     if loop is None:
         raise ValueError("no loop found in the compiled kernel")
     if work is None:
-        work, source_of_work = work_per_iteration(loop, compiled.stderr)
+        try:
+            work, source_of_work = work_per_iteration(loop, compiled.stderr)
+        except WorkUnknown:
+            if require_work:
+                raise
+            source_of_work = "unknown"
     else:
         source_of_work = "caller"
     stock = analytical.analyze(loop, baseline)
@@ -82,11 +91,11 @@ def _evaluate(source, profile, baseline, work, iterations, working_set, address_
         trace = trace_gen.symbolic_trace(loop, profile, working_set)
         oracle = CacheHierarchyOracle(profile, trace)
         steady = analytical.analyze(loop, profile, memory=oracle.stats, trace=trace)
-        cycles_per_element = steady.cycles_per_iter / work
+        cycles_per_element = steady.cycles_per_iter / work if work else None
         point = {**steady.roofline, "binding": steady.binding_bottleneck, "cycles_per_element": cycles_per_element}
     else:
         steady = analytical.analyze(loop, profile)
-        cycles_per_element = steady.cycles_per_iter / work
+        cycles_per_element = steady.cycles_per_iter / work if work else None
     sim = ooo_sim.simulate(loop, profile, iterations=None if oracle else iterations, oracle=oracle)
 
     return {
@@ -98,7 +107,7 @@ def _evaluate(source, profile, baseline, work, iterations, working_set, address_
         "binding": point["binding"] if point else steady.binding_bottleneck,
         "cycles_per_element": cycles_per_element,
         "total_cycles": total_cycles,
-        "baseline_cycles_per_element": stock.cycles_per_iter / work,
+        "baseline_cycles_per_element": stock.cycles_per_iter / work if work else None,
         # The simulator has no native addresses, so it is compared with the in-core bound there.
         "model_disagreement": abs(sim.cycles_per_iter - steady.cycles_per_iter) / steady.cycles_per_iter,
         "warnings": compiled.warnings,
@@ -131,6 +140,37 @@ def _native_point(source, driver, loop, steady, work, profile):
     return point, cycles
 
 
+def speedup_band(calibration: dict = None):
+    """(+/- fraction for a predicted speedup, where it comes from)."""
+    if not calibration:
+        return DEFAULT_BAND, "default for a profile with no hardware calibration"
+    band = math.ceil(calibration["mape_all_pct"] / 5 - 1e-9) * 0.05
+    return (round(min(MAX_BAND, max(0.05, band)), 2),
+            f"mean error over {calibration['kernels']} measured kernels, rounded up")
+
+
+def _significant(value: float, up: bool) -> float:
+    """Two significant figures, rounded outwards so the range is never narrowed."""
+    step = 10.0 ** (math.floor(math.log10(value)) - 1)
+    # the slack keeps 30.0002 from becoming 31
+    units = math.ceil(value / step - 0.01) if up else math.floor(value / step + 0.01)
+    return float(f"{units * step:.2g}")
+
+
+def profile_at(profile_name: str, clock_mode: str = "peak") -> dict:
+    """The profile at its peak clock, or a copy at the thermally sustained clock."""
+    if clock_mode not in ("peak", "sustained"):
+        raise ValueError("mode must be 'peak' or 'sustained'")
+    profile = get_profile(profile_name)
+    if clock_mode == "sustained":
+        factor = profile["clock"].get("sustained_thermal_factor")
+        if not factor:
+            raise ValueError(f"{profile['id']} has no sustained clock figure")
+        profile = copy.deepcopy(profile)
+        profile["clock"]["peak_ghz"] = round(profile["clock"]["peak_ghz"] * factor, 3)
+    return profile
+
+
 def _note(profile, working_set, address_source, calibration=None):
     head = f"Steady-state model of {profile['core_name']}"
     if address_source == "native":
@@ -146,7 +186,8 @@ def _note(profile, working_set, address_source, calibration=None):
         measured = f"These kernels were not timed. {calibration_report.sentence(calibration)}"
     else:
         measured = "Not measured on hardware."
-    return f"{head}, {where}, +/-{BAND:.0%} band. {measured}{executed}"
+    band, source = speedup_band(calibration)
+    return f"{head}, {where}. Speedup range is +/-{band:.0%} ({source}). {measured}{executed}"
 
 
 def _check_sources(working_set_bytes, address_source, driver):
@@ -159,10 +200,11 @@ def _check_sources(working_set_bytes, address_source, driver):
 
 
 def predict(source: str, profile_name: str, work: int = None, working_set_bytes: int = None,
-            address_source: str = "symbolic", driver: str = None, iterations: int = 16) -> dict:
+            address_source: str = "symbolic", driver: str = None, iterations: int = 16,
+            clock_mode: str = "peak") -> dict:
     """Predicted cycles per element of one kernel. Arguments as for `compare`."""
     _check_sources(working_set_bytes, address_source, driver)
-    side = _evaluate(source, get_profile(profile_name), get_profile(BASELINE_PROFILE), work, iterations,
+    side = _evaluate(source, profile_at(profile_name, clock_mode), get_profile(BASELINE_PROFILE), work, iterations,
                      working_set_bytes, address_source, driver)
     # With native addresses the simulator only sees the in-core loop, so it has no figure to offer.
     simulated = None if address_source == "native" else side["sim"].cycles_per_iter / side["elements_per_iter"]
@@ -176,22 +218,71 @@ def predict(source: str, profile_name: str, work: int = None, working_set_bytes:
     }
 
 
-def confidence(speedup: float) -> str:
-    if speedup * (1 - BAND) > 1 or speedup * (1 + BAND) < 1:
+def simulate_kernel(source: str, profile_name: str, work: int = None, working_set_bytes: int = None,
+                    clock_mode: str = "peak", iterations: int = 16, max_events: int = 600) -> dict:
+    """Everything known about one kernel's hot loop, for display. Runs nothing."""
+    profile = profile_at(profile_name, clock_mode)
+    side = _evaluate(source, profile, get_profile(BASELINE_PROFILE), work, iterations, working_set_bytes,
+                     "symbolic", None, require_work=False)
+    work = side["elements_per_iter"]
+    return {
+        "profile": profile["id"], "clock_mode": clock_mode, "clock_ghz": profile["clock"]["peak_ghz"],
+        "elements_per_iter": work,
+        "cycles_per_element": _rounded(side["cycles_per_element"]),
+        "cyclone_cycles_per_element": _rounded(side["baseline_cycles_per_element"]),
+        "roofline": side["roofline"],
+        "memory_warnings": side["memory_warnings"],
+        "warnings": side["warnings"],
+        **pipeline_view(side, profile, max_events),
+    }
+
+
+def _rounded(value, digits: int = 4):
+    return None if value is None else round(value, digits)
+
+
+def pipeline_view(side: dict, profile: dict, max_events: int = 600) -> dict:
+    """Bounds, port pressure, stalls and the first simulator events of one evaluated kernel."""
+    steady, sim = side["analytical"], side["sim"]
+    events, instructions = [], {}
+    for event in sim.events:
+        if event["kind"] not in ("fetch", "rename", "issue", "stall", "stage_enter") or len(events) >= max_events:
+            continue
+        instructions.setdefault(event["seq"], event["insn"])
+        events.append({k: event[k] for k in ("c", "kind", "seq", "pipe", "latency", "reason") if k in event})
+    return {
+        "cycles_per_iter": steady.cycles_per_iter,
+        "sim_cycles_per_iter": sim.cycles_per_iter,
+        "ipc": steady.ipc,
+        "instructions": steady.instructions,
+        "bottleneck": side["binding"],
+        "bounds": steady.bounds,
+        "critical_chain": steady.critical_chain,
+        "ports": [{"id": p["id"], "kind": p["kind"], "pressure_pct": steady.port_utilization[p["id"]]}
+                  for p in profile["ports"]],
+        "stalls": sim.stalls,
+        "unmodeled": steady.unmodeled,
+        "timeline": {"instructions": [{"seq": seq, "text": text} for seq, text in sorted(instructions.items())],
+                     "events": events},
+    }
+
+
+def confidence(speedup: float, band: float = DEFAULT_BAND) -> str:
+    if speedup * (1 - band) > 1 or speedup * (1 + band) < 1:
         return "High"
     return "Medium" if abs(speedup - 1) > NOISE else "WithinNoise"
 
 
 def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_iter=None,
             iterations: int = 16, working_set_bytes: int = None, address_source: str = "symbolic",
-            driver: str = None) -> dict:
+            driver: str = None, clock_mode: str = "peak") -> dict:
     """work_per_iter: optional (original, optimized) elements per hot-loop iteration.
     working_set_bytes: total array bytes; adds the memory hierarchy (symbolic addresses).
     address_source="native": run both kernels via `driver`, which defines `void archloop_run()`.
     """
     _check_sources(working_set_bytes, address_source, driver)
     memory_args = (working_set_bytes, address_source, driver)
-    profile, baseline = get_profile(profile_name), get_profile(BASELINE_PROFILE)
+    profile, baseline = profile_at(profile_name, clock_mode), get_profile(BASELINE_PROFILE)
     works = work_per_iter or (None, None)
     before = _evaluate(original_cpp, profile, baseline, works[0], iterations, *memory_args)
     after = _evaluate(optimized_cpp, profile, baseline, works[1], iterations, *memory_args)
@@ -206,10 +297,14 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
         return round(100 * (side["baseline_cycles_per_element"] / side["cycles_per_element"] - 1), 1)
 
     calibration = calibration_report.summary_for(profile["id"])
+    band, band_source = speedup_band(calibration)
     card = {
         "functional_status": "not_run",
-        "predicted_speedup_range": [round(speedup * (1 - BAND), 3), round(speedup * (1 + BAND), 3)],
-        "directional_confidence": confidence(speedup),
+        "predicted_speedup_range": [_significant(speedup * (1 - band), up=False),
+                                    _significant(speedup * (1 + band), up=True)],
+        "speedup_band_pct": round(100 * band),
+        "speedup_band_source": band_source,
+        "directional_confidence": confidence(speedup, band),
         "bottleneck_before": before["binding"],
         "bottleneck_after": after["binding"],
         "calibration_note": _note(profile, working_set_bytes, address_source, calibration),
@@ -240,4 +335,5 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
         "original": summary(before), "optimized": summary(after),
         "trace": after["sim"].trace(card),
         "warnings": sorted(set(before["warnings"] + after["warnings"])),
+        "pipelines": {"before": pipeline_view(before, profile), "after": pipeline_view(after, profile)},
     }

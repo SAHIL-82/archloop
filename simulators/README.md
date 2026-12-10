@@ -56,10 +56,13 @@ compare(original, optimized, "apple-m4", address_source="native", driver=driver_
 ```bash
 sudo python3 -m simulators.calibration.run_calibration                  # PMU counters
 python3 -m simulators.calibration.run_calibration --mode=wallclock      # no root
+python3 -m simulators.calibration.run_calibration --repredict           # re-score saved measurements
 ```
 Compiles and runs the 15 kernels in `calibration/kernels.py` on this Mac, prints a table and
 writes `calibration/calibration_report.json`. `compare` then quotes that report's error figures
-for the matching profile (`ARCHLOOP_CALIBRATION_REPORT` overrides the path).
+for the matching profile (`ARCHLOOP_CALIBRATION_REPORT` overrides the path) and sets its speedup
+range to +/- the mean error (+/-25% for uncalibrated profiles). ArchLoop serves the same
+predictions at `/api/simulator` and in its "Test Run on Silicon Sim" panel.
 
 - Wall-clock mode converts time to cycles with a dependent-add chain timed around every run.
   DRAM-bound kernels still vary by about 10% between runs.

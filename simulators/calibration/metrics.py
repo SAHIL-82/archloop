@@ -55,6 +55,7 @@ def compare_pair(baseline: dict, optimized: dict) -> dict:
     predicted = baseline["predicted"] / optimized["predicted"]
     measured = baseline["measured"] / optimized["measured"]
     return {"predicted_speedup": predicted, "measured_speedup": measured,
+            "speedup_error_pct": error_pct(predicted, measured),
             "predicted": direction(predicted), "measured": direction(measured),
             "agrees": direction(predicted) == direction(measured)}
 

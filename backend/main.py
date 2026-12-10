@@ -9,9 +9,11 @@ from services import custom_cpp
 from services import orchestrator as orch
 from services.hw_probe import probe
 from services.paths import CANDIDATE, INCLUDE
+from routers import simulator
 
 app = FastAPI(title="ArchLoop")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
+app.include_router(simulator.router)
 
 
 class BaselineReq(BaseModel):

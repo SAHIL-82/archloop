@@ -179,6 +179,22 @@ def calibrate(kernels=KERNELS, mode: str = "kpc", trials: int = 9, log=lambda li
     }
 
 
+def repredict(previous: dict) -> dict:
+    """Re-run only the model against measurements already in a report. Executes nothing new
+    except the sandboxed address tracer, and needs no root."""
+    require_apple_silicon()
+    profile = get_profile(previous["profile"])
+    peak = previous["peak_ghz"]
+    rows = []
+    for old in previous["kernels"]:
+        measured = {"cycles_per_element": old["measured"], "effective_ghz": old["effective_ghz"],
+                    "spread_pct": old["spread_pct"], "events_per_element": old["events_per_element"]}
+        kernel = get_kernel(old["name"])
+        rows.append(make_row(kernel, predict(kernel, profile["id"]), measured, peak))
+    return {**previous, "repredicted": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+            "metrics": metrics.summarize(rows), "kernels": rows}
+
+
 def markdown(result: dict) -> str:
     def number(value, spec=".3f"):
         return "-" if value is None else format(value, spec)
@@ -226,7 +242,20 @@ def main(argv=None) -> int:
     parser.add_argument("--kernels", help="comma-separated subset (not saved unless --out is given)")
     parser.add_argument("--trials", type=int, default=9)
     parser.add_argument("--out", type=Path, help=f"report path (default {report.report_path()})")
+    parser.add_argument("--repredict", action="store_true",
+                        help="re-score the saved report's measurements with the current model")
     args = parser.parse_args(argv)
+    if args.repredict:
+        path = args.out or report.report_path()
+        try:
+            result = repredict(json.loads(report.report_path().read_text()))
+        except (OSError, ValueError, KeyError, CalibrationError) as exc:
+            print(f"error: cannot re-score {report.report_path()}: {exc}", file=sys.stderr)
+            return 1
+        print(markdown(result))
+        write_report(result, path)
+        print(f"\nwrote {path}")
+        return 0
     try:
         kernels = [get_kernel(n) for n in args.kernels.split(",")] if args.kernels else KERNELS
         result = calibrate(kernels, args.mode, args.trials,

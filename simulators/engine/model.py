@@ -219,14 +219,29 @@ class RenameTable:
 
 
 def bandwidth_mode(uops: list, profile: dict) -> dict:
-    """The profile read/write byte-rate mode that serves this loop fastest."""
+    """Read/write bytes per cycle that serve this loop fastest.
+
+    The profile lists per-cycle modes (e.g. 48 read + 16 write, or 32 + 32). The load/store
+    unit can use a different one each cycle, so a mixed loop may blend two of them.
+    """
     read, write = sum(u.read_bytes for u in uops), sum(u.write_bytes for u in uops)
+    modes = profile["memory"]["lsu"]["bytes_per_cycle_modes"]
 
     def cycles(mode):
         return max(read / mode["read"] if mode["read"] else float(bool(read)) * 1e9,
                    write / mode["write"] if mode["write"] else float(bool(write)) * 1e9)
 
-    return min(profile["memory"]["lsu"]["bytes_per_cycle_modes"], key=cycles)
+    candidates = [{"read": m["read"], "write": m["write"]} for m in modes]
+    for i, first in enumerate(modes):
+        for second in modes[i + 1:]:
+            # the share of cycles in `first` at which reads and writes finish together
+            slope = read * (first["write"] - second["write"]) - write * (first["read"] - second["read"])
+            if not slope:
+                continue
+            share = (write * second["read"] - read * second["write"]) / slope
+            if 0 < share < 1:
+                candidates.append({k: share * first[k] + (1 - share) * second[k] for k in ("read", "write")})
+    return min(candidates, key=cycles)
 
 
 def unmodeled(loop, profile: dict, hierarchy: bool = False) -> list:
