@@ -536,6 +536,75 @@
               "type": "number"
             }
           }
+        },
+        "hierarchy": {
+          "description": "Needed only by the cache hierarchy model. Optional so reference baselines can omit it.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "l2_ways",
+            "l2_latency_cycles",
+            "l2_bytes_per_cycle",
+            "slc_ways",
+            "slc_latency_ns",
+            "slc_bytes_per_cycle",
+            "dram_latency_ns",
+            "dram_efficiency",
+            "tlb_l2_hit_cycles",
+            "page_walk_cycles",
+            "page_cross_penalty",
+            "unaligned_penalty"
+          ],
+          "properties": {
+            "l2_ways": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "l2_latency_cycles": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "l2_bytes_per_cycle": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "slc_ways": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "slc_latency_ns": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "slc_bytes_per_cycle": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "dram_latency_ns": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "dram_efficiency": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "tlb_l2_hit_cycles": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "page_walk_cycles": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "page_cross_penalty": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "unaligned_penalty": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
         }
       }
     },

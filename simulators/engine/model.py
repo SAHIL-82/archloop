@@ -5,6 +5,7 @@ adds a second uop for the base update: it needs an ALU but no dispatch slot of i
 own, and depends only on the address registers, never on the data. Dependency edge
 weights are "producer issue -> earliest consumer issue".
 """
+from collections import deque
 from dataclasses import dataclass, field
 
 
@@ -121,9 +122,10 @@ def result_latency(producer: Uop, reg: str, consumer: Uop, consumer_reg: str, pr
         return profile["instruction_classes"]["int_alu"]["latency"]
     if producer.is_load:
         table = profile["memory"]["load_to_use_cycles"]
+        # The pointer-chase fast path: a load's first result used as a plain [base] or [base, #imm].
         if reg.startswith("v"):
             latency = table["simd"]
-        elif consumer_reg in consumer.instructions[0].address_regs:
+        elif consumer.instructions[0].address_regs == [consumer_reg] and reg == first.dst_regs[0]:
             latency = table["ptr_chase"]
         else:
             latency = table["alu"]
@@ -144,6 +146,54 @@ def completion_latency(uop: Uop, profile: dict) -> int:
         table = profile["memory"]["load_to_use_cycles"]
         return table["simd"] if any(r.startswith("v") for r in uop.dsts) else table["alu"]
     return max(1, uop.latency)
+
+
+def forwarding_latency(sources: int, crosses_line: bool, rules: dict):
+    """Store-issue to load-data cycles, and the stall cause if forwarding fails."""
+    base = rules["single_overlap_cycles"]
+    if sources == 1:
+        return base + (rules["single_cross_64b_penalty"] if crosses_line else 0), None
+    if crosses_line:
+        return rules["multi_store_cross_64b_fail_cycles"], "STLF_64B_FAIL"
+    low, high = rules["multi_store_merge_penalty_range"]
+    penalty = low if sources <= 2 else (low + 1 if sources <= 4 else high)
+    return base + min(penalty, high), None
+
+
+class StoreQueue:
+    """Memory dependencies from addresses: which in-flight stores feed each load."""
+
+    def __init__(self, trace, profile):
+        self.trace = trace
+        self.rules = profile["memory"]["stlf_rules"]
+        self.profile = profile
+        capacity = profile["ooo"]["store_queue"] or 64
+        self.recent = deque(maxlen=capacity)  # (tag, address, bytes), oldest first
+
+    def rename(self, uop: Uop, tag, iteration: int) -> list:
+        """Returns [(store tag, issue-to-issue cycles, stall cause)] for a load; records a store."""
+        if self.trace is None or self.rules is None or not (uop.is_load or uop.is_store):
+            return []
+        address = self.trace.address(uop.index, iteration)
+        if uop.is_store:
+            self.recent.append((tag, address, uop.write_bytes))
+            return []
+        wanted = set(range(address, address + uop.read_bytes))
+        sources = []
+        for store_tag, start, size in reversed(self.recent):
+            hit = wanted.intersection(range(start, start + size))
+            if hit:
+                sources.append(store_tag)
+                wanted -= hit
+                if not wanted:
+                    break
+        if not sources:
+            return []
+        crosses = address // 64 != (address + uop.read_bytes - 1) // 64
+        # Bytes still wanted come from the cache, which counts as one more source to merge.
+        latency, cause = forwarding_latency(len(sources) + bool(wanted), crosses, self.rules)
+        weight = max(0, latency - completion_latency(uop, self.profile))
+        return [(store_tag, weight, cause) for store_tag in sources]
 
 
 class RenameTable:
@@ -179,8 +229,9 @@ def bandwidth_mode(uops: list, profile: dict) -> dict:
     return min(profile["memory"]["lsu"]["bytes_per_cycle_modes"], key=cycles)
 
 
-def unmodeled(loop, profile: dict) -> list:
-    notes = ["L1 hits assumed; no cache, TLB or store-forwarding effects",
+def unmodeled(loop, profile: dict, hierarchy: bool = False) -> list:
+    notes = ["single core: no coherence traffic or contention" if hierarchy else
+             "L1 hits assumed; no cache or TLB effects",
              "branches assumed predicted", "scheduler queue capacity not modelled"]
     if loop is not None and len(loop.blocks) > 1:
         notes.append("loop has internal branches: every path is counted each iteration")

@@ -23,6 +23,7 @@ class _Dyn:
     issued_at: int = None
     done_at: int = None
     prf: list = field(default_factory=list)  # [(arch reg, cost)]
+    forward_fail: str = None
 
 
 @dataclass
@@ -162,20 +163,28 @@ class _Resources:
         return group if group and group.cycle == cycle else None
 
 
-def simulate(loop, profile: dict, iterations: int = 16, oracle=None) -> SimResult:
-    """`loop` is a parser Loop or a list of Instructions. Steady state is measured over iterations N/2..N."""
+def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=None) -> SimResult:
+    """`loop` is a parser Loop or a list of Instructions. Steady state is measured over iterations N/2..N.
+
+    trace: addresses for store-to-load forwarding; taken from the oracle when it has one.
+    """
+    oracle = oracle or IdealL1Oracle()
+    trace = trace or getattr(oracle, "trace", None)
+    iterations = iterations or getattr(oracle, "default_iterations", 16)
     if iterations < 2:
         raise ValueError("iterations must be at least 2")
-    oracle = oracle or IdealL1Oracle()
     instructions = getattr(loop, "instructions", loop)
     static = model.build_uops(instructions, profile)
 
-    table, dyns = model.RenameTable(), []
+    table, stores, dyns = model.RenameTable(), model.StoreQueue(trace, profile), []
     for iteration in range(iterations):
         for uop in static:
             dyn = _Dyn(len(dyns), iteration, uop)
             dyn.deps = [(dyns[tag], model.result_latency(dyns[tag].uop, p_reg, uop, c_reg, profile))
                         for tag, p_reg, c_reg in table.rename(uop, dyn.seq)]
+            for tag, weight, cause in stores.rename(uop, dyn.seq, iteration):
+                dyn.deps.append((dyns[tag], weight))
+                dyn.forward_fail = dyn.forward_fail or cause
             dyns.append(dyn)
 
     frontend, ooo, lsu = profile["frontend"], profile["ooo"], profile["memory"]["lsu"]
@@ -265,9 +274,16 @@ def simulate(loop, profile: dict, iterations: int = 16, oracle=None) -> SimResul
                 tokens["write"] -= uop.write_bytes
                 access = oracle.access(static_index=uop.index, iteration=dyn.iteration,
                                        bytes=uop.read_bytes + uop.write_bytes, is_store=uop.is_store, cycle=cycle)
-                if uop.is_load:
+                forwarded = any(p.uop.is_store for p, _ in dyn.deps)
+                if uop.is_store:
+                    latency += access.queue_delay  # backpressure: the store queue cannot drain faster
+                elif not forwarded:
                     extra_latency[dyn.seq] = access.extra_latency
                     latency += access.extra_latency
+                    for name in access.causes:
+                        stall(name, dyn, access.extra_latency)
+                if dyn.forward_fail:
+                    stall(dyn.forward_fail, dyn, profile["memory"]["stlf_rules"]["multi_store_cross_64b_fail_cycles"])
             dyn.issued_at, dyn.done_at = cycle, cycle + latency
             emit("issue", "issue", dyn, pipe=port, slot=issued)
             emit("pipe", "stage_enter", dyn, pipe=port, stage=1, latency=latency)
@@ -322,7 +338,7 @@ def simulate(loop, profile: dict, iterations: int = 16, oracle=None) -> SimResul
     half = iterations // 2
     per_iter = (finished[-1] - finished[half - 1]) / (iterations - half)
     total_instructions = len(instructions) * iterations
-    steady = analytical.analyze(loop, profile)
+    steady = analytical.analyze(loop, profile, memory=getattr(oracle, "stats", None), trace=trace)
     header = {"schema": "archloop-sim-trace", "version": 1, "profile": profile["id"], "cores": 1,
               "ports": [{"index": p["index"], "id": p["id"]} for p in ports]}
     report = [{
@@ -339,5 +355,5 @@ def simulate(loop, profile: dict, iterations: int = 16, oracle=None) -> SimResul
         peak_prf={f: n / resources.unit[f] for f, n in resources.peak.items()},
         port_busy={p["id"]: port_total[p["index"]] for p in ports},
         header=header, events=events, report=report,
-        unmodeled=model.unmodeled(loop if hasattr(loop, "blocks") else None, profile),
+        unmodeled=model.unmodeled(loop if hasattr(loop, "blocks") else None, profile, hasattr(oracle, "stats")),
     )

@@ -11,7 +11,9 @@ LANES = {"int": "INT", "lsu": "LSU", "fp_simd": "FP_SIMD"}
 # Viewer stall vocabulary; the original cause is kept in `cause`.
 SPU_REASON = {"RAW_DEP": "raw_hazard", "PORT_CONTENTION": "pipe_conflict", "LSU_BANDWIDTH": "ls_busy",
               "ROB_FULL": "sync", "PRF_INT_FULL": "sync", "PRF_FP_FULL": "sync", "PRF_FLAGS_FULL": "sync",
-              "LSQ_FULL": "sync", "BRANCH_LIMIT": "sync"}
+              "LSQ_FULL": "sync", "BRANCH_LIMIT": "sync",
+              "L1D_MISS_L2": "ls_busy", "L2_MISS_SLC": "ls_busy", "DRAM_MISS": "ls_busy", "L1_DTLB_MISS": "ls_busy",
+              "STLF_64B_FAIL": "ls_busy", "PAGE_16K_CROSS": "ls_busy"}
 
 
 def _spes(trace):

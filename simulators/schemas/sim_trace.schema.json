@@ -141,6 +141,18 @@
             "object",
             "null"
           ]
+        },
+        "roofline": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "memory_warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     }
@@ -327,7 +339,13 @@
                   "PORT_CONTENTION",
                   "RAW_DEP",
                   "DISPATCH_WIDTH",
-                  "LSU_BANDWIDTH"
+                  "LSU_BANDWIDTH",
+                  "L1D_MISS_L2",
+                  "L2_MISS_SLC",
+                  "DRAM_MISS",
+                  "L1_DTLB_MISS",
+                  "STLF_64B_FAIL",
+                  "PAGE_16K_CROSS"
                 ]
               }
             }

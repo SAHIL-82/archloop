@@ -1,7 +1,8 @@
 # simulators
 
 Profile-driven CPU microarchitecture simulator for Apple M1/M3/M4 P-cores. It predicts
-in-core steady-state loop timing with all data in L1. **Nothing is measured on hardware.**
+steady-state loop timing, in core and through the memory hierarchy. **Nothing is measured on
+hardware.**
 
 ```python
 from simulators.profiles.loader import get_profile, list_profiles
@@ -35,10 +36,27 @@ Speedup is per element, so each loop's elements per iteration must be known. It 
 Clang's vectorizer remarks or the loop counter; hand-written SIMD raises `WorkUnknown`, and you
 pass `work_per_iter=(original, optimized)`. Only the hottest loop of each kernel is timed.
 
+## Memory hierarchy
+```python
+compare(original, optimized, "apple-m4", working_set_bytes=64 << 20)   # runs nothing
+compare(original, optimized, "apple-m4", address_source="native", driver=driver_cpp)
+```
+- **Symbolic** addresses are inferred from the hot loop. Nested loops (tiling), and strides that
+  cannot be derived, raise `TraceUnknown`.
+- **Native** compiles both kernels with load/store instrumentation and **runs them on this Mac**
+  under `sandbox-exec` (no network, no fork, writes only to its temp dir, no reads under
+  `/Users`). The sandbox is a guard rail, not a security boundary for hostile code: screen
+  model-generated source first. `driver` declares the kernel and defines `void archloop_run()`.
+  `memset`/`memcpy` calls inside the kernel are not traced.
+- L2/SLC bandwidth and the page-walk cost are estimates; `L2_BOUND` results depend on them.
+- The simulator can run up to ~16% faster than the analytical L2 bandwidth bound on some loops.
+  `compare` takes speedups from the analytical layer.
+
 ## Not modelled
-Cache/TLB misses and DRAM (plug into `engine/memory.MemoryOracle`), store-to-load forwarding,
-branch mispredicts, scheduler queue sizes, thermals and clock speed. Loops with function calls
-are refused. Loops with internal branches count every path.
+Multiple cores (coherence, shared bandwidth), hardware write-streaming (every store miss reads the
+line first), branch mispredicts, scheduler queue sizes, thermals and clock changes. Overlap of
+cache misses is limited only by the load queue, which is optimistic for random access. Loops with
+function calls are refused; loops with internal branches count every path.
 
 ## Profile conventions
 - `null` means unknown; the engine treats a null capacity as unlimited and lists it in `unmodeled`.

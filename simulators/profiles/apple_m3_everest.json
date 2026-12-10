@@ -12,7 +12,7 @@
     "ROB ~680 is an estimate.",
     "L2 and SLC sizes are for the base M3.",
     "8 int ALUs take u1-u8, so LSU is u9-u12 and FP/SIMD u13-u16. The placement of the two extra ALUs (plain ALU only) is an estimate.",
-    "STLF values are recorded but not yet used: the engine assumes L1 hits."
+    "SLC latency is slc_latency_ns at peak_ghz, as DRAM latency is."
   ],
   "isa": {
     "arch": "aarch64",
@@ -633,14 +633,16 @@
     "l2": {
       "size_kib": 16384,
       "line_bytes": 128,
-      "latency_cycles": null,
-      "shared": true
+      "latency_cycles": 14,
+      "shared": true,
+      "ways": 16
     },
     "l3_or_slc": {
       "size_kib": 8192,
       "line_bytes": 128,
       "latency_cycles": null,
-      "shared": true
+      "shared": true,
+      "ways": 16
     },
     "dram_bandwidth_gbs": 100,
     "dram_type": "LPDDR5",
@@ -701,6 +703,20 @@
         4
       ],
       "multi_store_cross_64b_fail_cycles": 27
+    },
+    "hierarchy": {
+      "l2_ways": 16,
+      "l2_latency_cycles": 14,
+      "l2_bytes_per_cycle": 32,
+      "slc_ways": 16,
+      "slc_latency_ns": 12,
+      "slc_bytes_per_cycle": 24,
+      "dram_latency_ns": 100,
+      "dram_efficiency": 0.85,
+      "tlb_l2_hit_cycles": 6,
+      "page_walk_cycles": 30,
+      "page_cross_penalty": 28,
+      "unaligned_penalty": 1
     }
   },
   "clock": {
@@ -710,6 +726,18 @@
   },
   "provenance": {
     "/clock/sustained_thermal_factor": "estimate",
+    "/memory/hierarchy/dram_efficiency": "spec",
+    "/memory/hierarchy/dram_latency_ns": "spec",
+    "/memory/hierarchy/l2_bytes_per_cycle": "estimate",
+    "/memory/hierarchy/l2_latency_cycles": "spec",
+    "/memory/hierarchy/l2_ways": "estimate",
+    "/memory/hierarchy/page_cross_penalty": "spec",
+    "/memory/hierarchy/page_walk_cycles": "estimate",
+    "/memory/hierarchy/slc_bytes_per_cycle": "estimate",
+    "/memory/hierarchy/slc_latency_ns": "spec",
+    "/memory/hierarchy/slc_ways": "spec",
+    "/memory/hierarchy/tlb_l2_hit_cycles": "spec",
+    "/memory/hierarchy/unaligned_penalty": "spec",
     "/memory/stlf_rules": "spec",
     "/ooo/coalesced_group_max_uops": "estimate",
     "/ooo/coalesced_groups": "estimate",

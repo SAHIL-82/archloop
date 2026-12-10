@@ -1,7 +1,9 @@
 """Steady-state lower bound on cycles per loop iteration (Facile-style)."""
+import re
 from dataclasses import asdict, dataclass
 
 from . import model
+from .memory import CacheModel
 
 UNROLL = 8  # enough iterations for loop-carried dependencies (through renamed moves) to settle
 TOLERANCE = 1e-6
@@ -20,6 +22,7 @@ class AnalyticalResult:
     port_utilization: dict
     critical_chain: list
     unmodeled: list
+    roofline: dict = None  # only with memory statistics
 
     def to_dict(self):
         return asdict(self)
@@ -27,15 +30,21 @@ class AnalyticalResult:
 
 # ---- precedence ---------------------------------------------------------------
 
-def _dependency_edges(uops, profile):
+def _dependency_edges(uops, profile, trace=None, memory=None):
     """(producer, consumer, latency, iteration distance) over static uop indices."""
-    table, deps = model.RenameTable(), []
+    table, stores = model.RenameTable(), model.StoreQueue(trace, profile)
     for iteration in range(UNROLL):
         for uop in uops:
             deps = table.rename(uop, (iteration, uop.index))
+            forwarded = stores.rename(uop, (iteration, uop.index), iteration)
             if iteration == UNROLL - 1:
                 for (p_iter, p_index), p_reg, c_reg in deps:
-                    weight = model.result_latency(uops[p_index], p_reg, uop, c_reg, profile)
+                    producer = uops[p_index]
+                    weight = model.result_latency(producer, p_reg, uop, c_reg, profile)
+                    if memory and producer.is_load:
+                        weight += memory.extra_latency(p_index)
+                    yield p_index, uop.index, weight, iteration - p_iter
+                for (p_iter, p_index), weight, _ in forwarded:
                     yield p_index, uop.index, weight, iteration - p_iter
 
 
@@ -61,9 +70,9 @@ def _positive_cycle(n, edges, ratio):
     return cycle[::-1]
 
 
-def precedence_bound(uops, profile):
+def precedence_bound(uops, profile, trace=None, memory=None):
     """Maximum latency-to-distance ratio over all dependency cycles, and one cycle achieving it."""
-    edges = list(_dependency_edges(uops, profile))
+    edges = list(_dependency_edges(uops, profile, trace, memory))
     low, high = 0.0, float(sum(e[2] for e in edges)) + 1
     critical = []
     if _positive_cycle(len(uops), edges, low) is None:
@@ -161,26 +170,85 @@ def _port_label(subset, uops, profile):
     return "store_ports" if sum(u.is_store for u in inside) > sum(u.is_load for u in inside) else "load_ports"
 
 
-def analyze(loop, profile: dict) -> AnalyticalResult:
-    """`loop` is a parser Loop, or a plain list of Instructions."""
+# ---- hierarchy and roofline -----------------------------------------------------
+
+_FMA = {"fmla", "fmls", "fmadd", "fmsub", "fnmadd", "fnmsub", "fmlal", "fmlal2", "fmlsl", "fmlsl2"}
+_ONE_FLOP = {"fadd", "fsub", "fmul", "fnmul", "fmulx", "fdiv", "fsqrt", "faddp", "fabd", "fmax", "fmin",
+             "fmaxnm", "fminnm", "fmaxp", "fminp", "fmaxv", "fminv", "fmaxnmp", "fminnmp", "fmaxnmv", "fminnmv"}
+
+
+def flops_per_iteration(instructions) -> int:
+    total = 0
+    for i in instructions:
+        per_lane = 2 if i.mnemonic in _FMA else int(i.mnemonic in _ONE_FLOP)
+        lanes = re.match(r"(\d+)[hsd]$", i.arrangement or "")
+        total += per_lane * (int(lanes.group(1)) if lanes else 1)
+    return total
+
+
+def hierarchy_bounds(l2_bytes, slc_bytes, dram_bytes, latency, profile) -> dict:
+    """Cycles needed to move the bytes over each link, and to overlap the miss latency (Little's law)."""
+    rate = CacheModel(profile).bytes_per_cycle
+    queue = profile["ooo"]["load_queue"] or 64
+    return {"l2_bandwidth": l2_bytes / rate["l2"], "slc_bandwidth": slc_bytes / rate["slc"],
+            "dram_bandwidth": dram_bytes / rate["dram"], "memory_latency": latency / queue}
+
+
+def roofline(cycles, binding, flops, dram_bytes, profile, latency_level=None) -> dict:
+    """Operating point for `cycles` of work containing `flops` and `dram_bytes`."""
+    regime = {"load_ports": "L1_BOUND", "store_ports": "L1_BOUND", "l2_bandwidth": "L2_BOUND",
+              "slc_bandwidth": "SLC_BOUND", "dram_bandwidth": "DRAM_BW_BOUND"}.get(binding, "COMPUTE_BOUND")
+    if latency_level:
+        regime = {"DRAM": "DRAM_LATENCY_BOUND", "SLC": "SLC_BOUND", "L2": "L2_BOUND"}.get(latency_level, regime)
+    ghz = profile["clock"]["peak_ghz"]
+    return {
+        "regime": regime,
+        "arithmetic_intensity": round(flops / dram_bytes, 4) if dram_bytes else None,  # FLOPs per DRAM byte
+        "attainable_gflops": round(flops / cycles * ghz, 2) if cycles else 0.0,
+        "dram_gb_per_s": round(dram_bytes / cycles * ghz, 2) if cycles else 0.0,
+    }
+
+
+def analyze(loop, profile: dict, memory=None, trace=None) -> AnalyticalResult:
+    """`loop` is a parser Loop, or a plain list of Instructions.
+
+    memory: MemoryStats from the cache hierarchy; None means every access hits L1.
+    trace: addresses, used for store-to-load forwarding.
+    """
     instructions = getattr(loop, "instructions", loop)
     uops = model.build_uops(instructions, profile)
-    chain_bound, chain = precedence_bound(uops, profile)
+    chain_bound, chain = precedence_bound(uops, profile, trace, memory)
     ports_bound, subset = port_subset_bound(uops)
-    memory = memory_bounds(uops, profile)
+    ports_memory = memory_bounds(uops, profile)
     front = dispatch_bound(uops, profile)
 
     # Listed in tie-breaking order.
-    candidates = [("dependency_chain", chain_bound), ("load_ports", memory["load_ports"]),
-                  ("store_ports", memory["store_ports"])]
+    candidates = [("dependency_chain", chain_bound), ("load_ports", ports_memory["load_ports"]),
+                  ("store_ports", ports_memory["store_ports"])]
     if subset:
         candidates.append((_port_label(subset, uops, profile), ports_bound))
     candidates.append(("dispatch", front))
+    beyond = {}
+    if memory:
+        beyond = hierarchy_bounds(memory.per_iteration("l2_bytes"), memory.per_iteration("slc_bytes"),
+                                  memory.per_iteration("dram_bytes"), memory.per_iteration("demand_latency"), profile)
+        candidates += list(beyond.items())
     cycles = max(value for _, value in candidates)
     binding = next(name for name, value in candidates if value >= cycles - 1e-3)
 
+    point = None
+    if memory:
+        latency_level = None
+        stretched = binding == "dependency_chain" and chain_bound > 1.5 * precedence_bound(uops, profile, trace)[0]
+        if binding == "memory_latency" or stretched:
+            misses = {k: v for k, v in memory.traffic.demand_by_level.items() if v}
+            latency_level = max(misses, key=misses.get) if misses else None
+        point = roofline(cycles, binding, flops_per_iteration(instructions), memory.per_iteration("dram_bytes"),
+                         profile, latency_level)
+
     load = _balance_ports(uops, len(profile["ports"]))
     return AnalyticalResult(
+        roofline=point,
         profile=profile["id"],
         cycles_per_iter=round(cycles, 4),
         ipc=round(len(instructions) / cycles, 3) if cycles else 0.0,
@@ -189,10 +257,11 @@ def analyze(loop, profile: dict) -> AnalyticalResult:
         port_slots=sum(u.port_cycles for u in uops),
         binding_bottleneck=binding,
         bounds={"dispatch": round(front, 4), "port_subset": round(ports_bound, 4),
-                "precedence": chain_bound, "load_ports": round(memory["load_ports"], 4),
-                "store_ports": round(memory["store_ports"], 4)},
+                "precedence": chain_bound, "load_ports": round(ports_memory["load_ports"], 4),
+                "store_ports": round(ports_memory["store_ports"], 4),
+                **{name: round(value, 4) for name, value in beyond.items()}},
         port_utilization={p["id"]: round(min(100.0, 100 * load[p["index"]] / cycles), 1) if cycles else 0.0
                           for p in profile["ports"]},
         critical_chain=[uops[i].text for i in chain],
-        unmodeled=model.unmodeled(loop if hasattr(loop, "blocks") else None, profile),
+        unmodeled=model.unmodeled(loop if hasattr(loop, "blocks") else None, profile, memory is not None),
     )
