@@ -1,7 +1,7 @@
 # simulators
 
-Profile-driven CPU microarchitecture simulator. Phase 1 is the foundation layer for
-Apple M1/M3/M4 P-cores. **There is no timing engine yet.**
+Profile-driven CPU microarchitecture simulator for Apple M1/M3/M4 P-cores. It predicts
+in-core steady-state loop timing with all data in L1. **Nothing is measured on hardware.**
 
 ```python
 from simulators.profiles.loader import get_profile, list_profiles
@@ -20,20 +20,35 @@ python3 -m pytest simulators/tests -q        # from the repo root
 
 ## Layout
 - `schemas/` — CPU profile and simulation trace contracts
-- `profiles/` — one JSON per core, plus the validating registry
+- `profiles/` — one JSON per core, plus the validating registry. `llvm_cyclone_baseline`
+  models stock LLVM for comparison; it is not hardware.
 - `frontend/` — compiler driver and AArch64 parser
+- `engine/` — `analytical` (lower bound), `ooo_sim` (cycle level), `compare`, `spu_adapter`
+
+## Comparing two kernels
+```python
+from simulators.engine.compare import compare
+result = compare(original_cpp, optimized_cpp, "apple-m4")
+result["verification_card"]
+```
+Speedup is per element, so each loop's elements per iteration must be known. It is read from
+Clang's vectorizer remarks or the loop counter; hand-written SIMD raises `WorkUnknown`, and you
+pass `work_per_iter=(original, optimized)`. Only the hottest loop of each kernel is timed.
+
+## Not modelled
+Cache/TLB misses and DRAM (plug into `engine/memory.MemoryOracle`), store-to-load forwarding,
+branch mispredicts, scheduler queue sizes, thermals and clock speed. Loops with function calls
+are refused. Loops with internal branches count every path.
 
 ## Profile conventions
-- `null` means unknown. The engine must not invent a default silently.
-- `instruction_classes.*.source`: `spec`, `derived` (inferred from port counts) or `estimate`.
+- `null` means unknown; the engine treats a null capacity as unlimited and lists it in `unmodeled`.
+- `provenance` (JSON pointer -> tag) and `instruction_classes.*.source` say where numbers came from.
 - Port ids on M3/M4 differ from M1 (LSU `u9-u12`, FP `u13-u16`). Select ports by capability.
-- Not yet filled: `mispredict_penalty_cycles`, `stlf_rules`, several M3 ROB/PRF sizes.
 
 ## Trace compatibility with cell-spu-sim
-The event shape (`c, comp, kind, seq, pc, flags`, `issue/stage_enter/stall/bypass/flush/insn_execute`)
-and the report rows follow `spu-trace` v1, but its viewer cannot load these traces directly.
-An adapter must rewrite `header`, map `core` to `spe` and `insn` text to a word, and the viewer
-only distinguishes two pipes (even/odd) where these cores have 14-16 ports.
+`engine/spu_adapter` writes `spu-trace` v1 files the viewer loads. Port p appears as SPE `p//2`,
+pipe `p%2`, so "SPE 5" means ports u11/u12 of one core. Stall causes are mapped onto the viewer's
+SPU wording (the real cause is in `cause`), and instruction text is in `asm`, not disassembled.
 
 ## Adding a CPU family
 Add a profile JSON. A new ISA also needs its own parser under `frontend/`, and

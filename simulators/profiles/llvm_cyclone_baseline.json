@@ -1,0 +1,561 @@
+{
+  "id": "llvm_cyclone_baseline",
+  "schema_version": 1,
+  "vendor": "LLVM",
+  "family": "llvm_reference",
+  "core_name": "CycloneModel (2013 Apple A7, as stock llvm-mca models M1-M4)",
+  "calibration_status": "estimated",
+  "notes": [
+    "A reference model of the stock LLVM scheduler, not of any hardware.",
+    "Not verified against AArch64SchedCyclone.td: only the headline parameters come from the project spec.",
+    "Latencies marked estimate are approximations; every Cyclone comparison depends on them.",
+    "null PRF and queue sizes are treated as unconstrained."
+  ],
+  "isa": {
+    "arch": "aarch64",
+    "target_triple": "arm64-apple-macosx",
+    "mcpu": "cyclone",
+    "simd_bits": 128,
+    "extensions": [
+      "neon"
+    ],
+    "forbidden_flags": [],
+    "llvm_quirks": []
+  },
+  "frontend": {
+    "fetch_width": 6,
+    "decode_width": 6,
+    "dispatch_width": 6,
+    "macro_fusion_rules": [
+      {
+        "first": [
+          "cmp",
+          "cmn",
+          "subs",
+          "adds",
+          "tst",
+          "ands"
+        ],
+        "second": [
+          "b.cond"
+        ],
+        "condition": "adjacent"
+      }
+    ],
+    "rename_elimination_rules": [
+      {
+        "pattern": "nop",
+        "kind": "nop",
+        "width_bits": null
+      },
+      {
+        "pattern": "b label",
+        "kind": "branch",
+        "width_bits": null
+      },
+      {
+        "pattern": "mov x, #0",
+        "kind": "zero_idiom",
+        "width_bits": 64
+      },
+      {
+        "pattern": "mov x, x",
+        "kind": "move_elim",
+        "width_bits": 64
+      },
+      {
+        "pattern": "mov v.16b, v.16b",
+        "kind": "move_elim",
+        "width_bits": 128
+      }
+    ],
+    "non_idioms": [
+      "eor x, x, x",
+      "sub x, x, x"
+    ]
+  },
+  "ooo": {
+    "rob_model": "flat",
+    "coalesced_groups": null,
+    "coalesced_group_max_uops": null,
+    "rename_retire_entries": null,
+    "rob_entries_estimate": null,
+    "rob_entries": 192,
+    "retire_groups_per_cycle": null,
+    "retire_renames_per_cycle": null,
+    "prf_int_64": null,
+    "prf_int_32_packed": null,
+    "prf_fp_vec": null,
+    "prf_flags": null,
+    "load_queue": null,
+    "store_queue": null,
+    "max_in_flight_branches": null,
+    "mispredict_penalty_cycles": null
+  },
+  "ports": [
+    {
+      "index": 0,
+      "id": "I0",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "flags",
+        "csel",
+        "branch",
+        "branch_indirect"
+      ]
+    },
+    {
+      "index": 1,
+      "id": "I1",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "flags",
+        "csel",
+        "mul",
+        "madd",
+        "div",
+        "crc"
+      ]
+    },
+    {
+      "index": 2,
+      "id": "I2",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "flags",
+        "csel"
+      ]
+    },
+    {
+      "index": 3,
+      "id": "I3",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "flags",
+        "csel"
+      ]
+    },
+    {
+      "index": 4,
+      "id": "LS0",
+      "kind": "lsu",
+      "capabilities": [
+        "load",
+        "store"
+      ]
+    },
+    {
+      "index": 5,
+      "id": "LS1",
+      "kind": "lsu",
+      "capabilities": [
+        "load",
+        "store"
+      ]
+    },
+    {
+      "index": 6,
+      "id": "V0",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp",
+        "simd",
+        "fmul",
+        "crypto"
+      ]
+    },
+    {
+      "index": 7,
+      "id": "V1",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp",
+        "simd",
+        "fmul"
+      ]
+    },
+    {
+      "index": 8,
+      "id": "V2",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp",
+        "simd",
+        "fdiv",
+        "fsqrt",
+        "fcmp"
+      ]
+    }
+  ],
+  "instruction_classes": {
+    "int_alu": {
+      "latency": 1,
+      "rthroughput": 0.25,
+      "ports": [
+        "I0",
+        "I1",
+        "I2",
+        "I3"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "int_alu_shifted": {
+      "latency": 2,
+      "rthroughput": 0.5,
+      "ports": [
+        "I0",
+        "I1",
+        "I2",
+        "I3"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "int_csel": {
+      "latency": 1,
+      "rthroughput": 0.25,
+      "ports": [
+        "I0",
+        "I1",
+        "I2",
+        "I3"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "int_mul": {
+      "latency": 4,
+      "rthroughput": 1.0,
+      "ports": [
+        "I1"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "int_madd": {
+      "latency": 4,
+      "rthroughput": 1.0,
+      "ports": [
+        "I1"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "int_div": {
+      "latency": 10,
+      "rthroughput": 10,
+      "ports": [
+        "I1"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "int_crc": {
+      "latency": 3,
+      "rthroughput": 1.0,
+      "ports": [
+        "I1"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "branch": {
+      "latency": 1,
+      "rthroughput": 1.0,
+      "ports": [
+        "I0"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "branch_indirect": {
+      "latency": 1,
+      "rthroughput": 1.0,
+      "ports": [
+        "I0"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "load": {
+      "latency": 4,
+      "rthroughput": 0.5,
+      "ports": [
+        "LS0",
+        "LS1"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "load_pair": {
+      "latency": 4,
+      "rthroughput": 0.5,
+      "ports": [
+        "LS0",
+        "LS1"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "store": {
+      "latency": 1,
+      "rthroughput": 0.5,
+      "ports": [
+        "LS0",
+        "LS1"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "store_pair": {
+      "latency": 1,
+      "rthroughput": 0.5,
+      "ports": [
+        "LS0",
+        "LS1"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "simd_int_add": {
+      "latency": 3,
+      "rthroughput": 0.3333,
+      "ports": [
+        "V0",
+        "V1",
+        "V2"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "simd_int_mul": {
+      "latency": 4,
+      "rthroughput": 0.3333,
+      "ports": [
+        "V0",
+        "V1",
+        "V2"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "simd_logic": {
+      "latency": 2,
+      "rthroughput": 0.3333,
+      "ports": [
+        "V0",
+        "V1",
+        "V2"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "simd_dot": {
+      "latency": 4,
+      "rthroughput": 0.3333,
+      "ports": [
+        "V0",
+        "V1",
+        "V2"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "fp_add": {
+      "latency": 6,
+      "rthroughput": 0.3333,
+      "ports": [
+        "V0",
+        "V1",
+        "V2"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "fp_convert": {
+      "latency": 6,
+      "rthroughput": 0.3333,
+      "ports": [
+        "V0",
+        "V1",
+        "V2"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "fp_mul": {
+      "latency": 8,
+      "rthroughput": 0.5,
+      "ports": [
+        "V0",
+        "V1"
+      ],
+      "uops": 1,
+      "source": "spec"
+    },
+    "fp_fma": {
+      "latency": 8,
+      "rthroughput": 0.5,
+      "ports": [
+        "V0",
+        "V1"
+      ],
+      "uops": 1,
+      "source": "spec"
+    },
+    "fp_move": {
+      "latency": 2,
+      "rthroughput": 0.3333,
+      "ports": [
+        "V0",
+        "V1",
+        "V2"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "fp_compare": {
+      "latency": 3,
+      "rthroughput": 1.0,
+      "ports": [
+        "V2"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "fp_div_s": {
+      "latency": 17,
+      "rthroughput": 8,
+      "ports": [
+        "V2"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "fp_div_d": {
+      "latency": 29,
+      "rthroughput": 16,
+      "ports": [
+        "V2"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "fp_sqrt_s": {
+      "latency": 17,
+      "rthroughput": 8,
+      "ports": [
+        "V2"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "fp_sqrt_d": {
+      "latency": 29,
+      "rthroughput": 16,
+      "ports": [
+        "V2"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "gpr_simd_xfer": {
+      "latency": 5,
+      "rthroughput": 0.3333,
+      "ports": [
+        "V0",
+        "V1",
+        "V2"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "crypto_aes": {
+      "latency": 3,
+      "rthroughput": 1.0,
+      "ports": [
+        "V0"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "nop": {
+      "latency": 0,
+      "rthroughput": null,
+      "ports": [],
+      "uops": 1,
+      "source": "estimate"
+    }
+  },
+  "memory": {
+    "l1i": {
+      "size_kib": 64,
+      "line_bytes": 64
+    },
+    "l1d": {
+      "size_kib": 64,
+      "line_bytes": 64
+    },
+    "l2": {
+      "size_kib": 1024,
+      "line_bytes": 64
+    },
+    "l3_or_slc": {
+      "size_kib": 4096,
+      "line_bytes": 64
+    },
+    "dram_bandwidth_gbs": 12.8,
+    "dram_type": "LPDDR3",
+    "page_size_kb": 16,
+    "l1_dtlb_entries": 64,
+    "l2_tlb_entries": 1024,
+    "lsu": {
+      "pipes": [
+        {
+          "port": "LS0",
+          "load": true,
+          "store": true
+        },
+        {
+          "port": "LS1",
+          "load": true,
+          "store": true
+        }
+      ],
+      "burst_loads": 2,
+      "burst_stores": 1,
+      "sustained_mem_uops": 2,
+      "sustained_writes": 1,
+      "bytes_per_cycle_modes": [
+        {
+          "read": 32,
+          "write": 16
+        }
+      ]
+    },
+    "load_to_use_cycles": {
+      "ptr_chase": 4,
+      "alu": 4,
+      "ldp_second_reg": 4,
+      "simd": 5,
+      "cross_line_penalty": 0
+    },
+    "stlf_rules": null
+  },
+  "clock": {
+    "peak_ghz": 1.3,
+    "base_ghz": null,
+    "sustained_thermal_factor": 1
+  },
+  "provenance": {
+    "/frontend/dispatch_width": "spec",
+    "/ooo/rob_entries": "spec",
+    "/memory": "estimate",
+    "/clock": "estimate"
+  }
+}

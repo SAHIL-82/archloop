@@ -39,6 +39,7 @@ class CompileResult:
     cmd: list
     mcpu: str
     warnings: list = field(default_factory=list)
+    stderr: str = ""  # diagnostics, including any -Rpass remarks
 
 
 def find_clang():
@@ -98,4 +99,4 @@ def compile_kernel(source: str, profile: dict, extra_flags=(), timeout: float = 
             raise CompileError(f"clang++ timed out after {timeout}s") from exc
     if proc.returncode != 0:
         raise CompileError(proc.stderr.strip())
-    return CompileResult(asm=proc.stdout, cmd=cmd, mcpu=mcpu, warnings=warnings)
+    return CompileResult(asm=proc.stdout, cmd=cmd, mcpu=mcpu, warnings=warnings, stderr=proc.stderr)

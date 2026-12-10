@@ -5,61 +5,157 @@
   "description": "One core microarchitecture. A null value means the parameter is not known; consumers must not substitute a silent default.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "schema_version", "vendor", "family", "core_name", "calibration_status", "notes", "isa", "frontend", "ooo", "ports", "instruction_classes", "memory", "clock"],
+  "required": [
+    "id",
+    "schema_version",
+    "vendor",
+    "family",
+    "core_name",
+    "calibration_status",
+    "notes",
+    "isa",
+    "frontend",
+    "ooo",
+    "ports",
+    "instruction_classes",
+    "memory",
+    "clock",
+    "provenance"
+  ],
   "properties": {
-    "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
-    "schema_version": { "const": 1 },
-    "vendor": { "type": "string" },
-    "family": { "type": "string" },
-    "core_name": { "type": "string" },
-    "calibration_status": { "enum": ["verified", "estimated", "mixed"] },
-    "notes": { "type": "array", "items": { "type": "string" } },
-
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "vendor": {
+      "type": "string"
+    },
+    "family": {
+      "type": "string",
+      "description": "e.g. apple_silicon, llvm_reference"
+    },
+    "core_name": {
+      "type": "string"
+    },
+    "calibration_status": {
+      "enum": [
+        "verified",
+        "estimated",
+        "mixed"
+      ]
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "isa": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["arch", "target_triple", "mcpu", "simd_bits", "extensions", "forbidden_flags", "llvm_quirks"],
+      "required": [
+        "arch",
+        "target_triple",
+        "mcpu",
+        "simd_bits",
+        "extensions",
+        "forbidden_flags",
+        "llvm_quirks"
+      ],
       "properties": {
-        "arch": { "enum": ["aarch64", "x86_64"] },
-        "target_triple": { "type": "string" },
-        "mcpu": { "type": "string" },
-        "simd_bits": { "$ref": "#/$defs/posint" },
-        "extensions": { "$ref": "#/$defs/strings" },
-        "forbidden_flags": { "$ref": "#/$defs/strings" },
+        "arch": {
+          "enum": [
+            "aarch64",
+            "x86_64"
+          ]
+        },
+        "target_triple": {
+          "type": "string"
+        },
+        "mcpu": {
+          "type": "string"
+        },
+        "simd_bits": {
+          "$ref": "#/$defs/posint"
+        },
+        "extensions": {
+          "$ref": "#/$defs/strings"
+        },
+        "forbidden_flags": {
+          "$ref": "#/$defs/strings"
+        },
         "llvm_quirks": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["id", "description", "impact"],
+            "required": [
+              "id",
+              "description",
+              "impact"
+            ],
             "properties": {
-              "id": { "type": "string" },
-              "description": { "type": "string" },
-              "impact": { "type": "string" }
+              "id": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "impact": {
+                "type": "string"
+              }
             }
           }
         }
       }
     },
-
     "frontend": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["fetch_width", "decode_width", "dispatch_width", "macro_fusion_rules", "rename_elimination_rules", "non_idioms"],
+      "required": [
+        "fetch_width",
+        "decode_width",
+        "dispatch_width",
+        "macro_fusion_rules",
+        "rename_elimination_rules",
+        "non_idioms"
+      ],
       "properties": {
-        "fetch_width": { "$ref": "#/$defs/posint" },
-        "decode_width": { "$ref": "#/$defs/posint" },
-        "dispatch_width": { "$ref": "#/$defs/posint" },
+        "fetch_width": {
+          "$ref": "#/$defs/posint"
+        },
+        "decode_width": {
+          "$ref": "#/$defs/posint"
+        },
+        "dispatch_width": {
+          "$ref": "#/$defs/posint"
+        },
         "macro_fusion_rules": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["first", "second", "condition"],
+            "required": [
+              "first",
+              "second",
+              "condition"
+            ],
             "properties": {
-              "first": { "$ref": "#/$defs/strings" },
-              "second": { "$ref": "#/$defs/strings" },
-              "condition": { "enum": ["adjacent", "same_register"] }
+              "first": {
+                "$ref": "#/$defs/strings"
+              },
+              "second": {
+                "$ref": "#/$defs/strings"
+              },
+              "condition": {
+                "enum": [
+                  "adjacent",
+                  "same_register"
+                ]
+              }
             }
           }
         },
@@ -68,117 +164,309 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["pattern", "kind", "width_bits"],
+            "required": [
+              "pattern",
+              "kind",
+              "width_bits"
+            ],
             "properties": {
-              "pattern": { "type": "string" },
-              "kind": { "enum": ["zero_idiom", "move_elim", "nop", "branch"] },
-              "width_bits": { "type": ["integer", "null"] }
+              "pattern": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "zero_idiom",
+                  "move_elim",
+                  "nop",
+                  "branch"
+                ]
+              },
+              "width_bits": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
             }
           }
         },
-        "non_idioms": { "$ref": "#/$defs/strings" }
+        "non_idioms": {
+          "$ref": "#/$defs/strings"
+        }
       }
     },
-
     "ooo": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["rob_model", "coalesced_groups", "rename_retire_entries", "rob_entries_estimate", "prf_int_64", "prf_int_32_packed", "prf_fp_vec", "prf_flags", "mispredict_penalty_cycles"],
+      "required": [
+        "rob_model",
+        "coalesced_groups",
+        "rename_retire_entries",
+        "rob_entries_estimate",
+        "prf_int_64",
+        "prf_int_32_packed",
+        "prf_fp_vec",
+        "prf_flags",
+        "mispredict_penalty_cycles",
+        "rob_entries",
+        "retire_groups_per_cycle",
+        "retire_renames_per_cycle",
+        "coalesced_group_max_uops",
+        "load_queue",
+        "store_queue",
+        "max_in_flight_branches"
+      ],
       "properties": {
-        "rob_model": { "enum": ["flat", "dual_coalesced"] },
-        "coalesced_groups": { "$ref": "#/$defs/optint" },
-        "rename_retire_entries": { "$ref": "#/$defs/optint" },
-        "rob_entries_estimate": { "$ref": "#/$defs/optint" },
-        "prf_int_64": { "$ref": "#/$defs/optint" },
-        "prf_int_32_packed": { "$ref": "#/$defs/optint" },
-        "prf_fp_vec": { "$ref": "#/$defs/optint" },
-        "prf_flags": { "$ref": "#/$defs/optint" },
-        "mispredict_penalty_cycles": { "$ref": "#/$defs/optint" }
+        "rob_model": {
+          "enum": [
+            "flat",
+            "dual_coalesced"
+          ]
+        },
+        "coalesced_groups": {
+          "$ref": "#/$defs/optint"
+        },
+        "rename_retire_entries": {
+          "$ref": "#/$defs/optint"
+        },
+        "rob_entries_estimate": {
+          "$ref": "#/$defs/optint"
+        },
+        "prf_int_64": {
+          "$ref": "#/$defs/optint"
+        },
+        "prf_int_32_packed": {
+          "$ref": "#/$defs/optint"
+        },
+        "prf_fp_vec": {
+          "$ref": "#/$defs/optint"
+        },
+        "prf_flags": {
+          "$ref": "#/$defs/optint"
+        },
+        "mispredict_penalty_cycles": {
+          "$ref": "#/$defs/optint"
+        },
+        "rob_entries": {
+          "$ref": "#/$defs/optint"
+        },
+        "retire_groups_per_cycle": {
+          "$ref": "#/$defs/optint"
+        },
+        "retire_renames_per_cycle": {
+          "$ref": "#/$defs/optint"
+        },
+        "coalesced_group_max_uops": {
+          "$ref": "#/$defs/optint"
+        },
+        "load_queue": {
+          "$ref": "#/$defs/optint"
+        },
+        "store_queue": {
+          "$ref": "#/$defs/optint"
+        },
+        "max_in_flight_branches": {
+          "$ref": "#/$defs/optint"
+        }
       }
     },
-
     "ports": {
       "type": "array",
       "minItems": 1,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["index", "id", "kind", "capabilities"],
+        "required": [
+          "index",
+          "id",
+          "kind",
+          "capabilities"
+        ],
         "properties": {
-          "index": { "type": "integer", "minimum": 0 },
-          "id": { "type": "string" },
-          "kind": { "enum": ["int", "lsu", "fp_simd"] },
-          "capabilities": { "$ref": "#/$defs/strings" }
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "int",
+              "lsu",
+              "fp_simd"
+            ]
+          },
+          "capabilities": {
+            "$ref": "#/$defs/strings"
+          }
         }
       }
     },
-
     "instruction_classes": {
       "type": "object",
       "minProperties": 1,
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["latency", "rthroughput", "ports", "uops", "source"],
+        "required": [
+          "latency",
+          "rthroughput",
+          "ports",
+          "uops",
+          "source"
+        ],
         "properties": {
-          "latency": { "type": "number", "minimum": 0 },
-          "latency_max": { "type": "number", "minimum": 0 },
-          "accumulate_latency": { "type": "number", "minimum": 0 },
-          "rthroughput": { "type": ["number", "null"], "exclusiveMinimum": 0 },
-          "ports": { "$ref": "#/$defs/strings" },
-          "uops": { "$ref": "#/$defs/posint" },
-          "source": { "enum": ["spec", "derived", "estimate"] },
-          "notes": { "type": "string" }
+          "latency": {
+            "type": "number",
+            "minimum": 0
+          },
+          "latency_max": {
+            "type": "number",
+            "minimum": 0
+          },
+          "accumulate_latency": {
+            "type": "number",
+            "minimum": 0
+          },
+          "rthroughput": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "ports": {
+            "$ref": "#/$defs/strings"
+          },
+          "uops": {
+            "$ref": "#/$defs/posint"
+          },
+          "source": {
+            "enum": [
+              "spec",
+              "derived",
+              "estimate"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          }
         }
       }
     },
-
     "memory": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["l1i", "l1d", "l2", "l3_or_slc", "dram_bandwidth_gbs", "dram_type", "page_size_kb", "l1_dtlb_entries", "l2_tlb_entries", "lsu", "load_to_use_cycles", "stlf_rules"],
+      "required": [
+        "l1i",
+        "l1d",
+        "l2",
+        "l3_or_slc",
+        "dram_bandwidth_gbs",
+        "dram_type",
+        "page_size_kb",
+        "l1_dtlb_entries",
+        "l2_tlb_entries",
+        "lsu",
+        "load_to_use_cycles",
+        "stlf_rules"
+      ],
       "properties": {
-        "l1i": { "$ref": "#/$defs/cache" },
-        "l1d": { "$ref": "#/$defs/cache" },
-        "l2": { "$ref": "#/$defs/cache" },
-        "l3_or_slc": { "$ref": "#/$defs/cache" },
-        "dram_bandwidth_gbs": { "type": "number", "exclusiveMinimum": 0 },
-        "dram_type": { "type": "string" },
-        "page_size_kb": { "$ref": "#/$defs/posint" },
-        "l1_dtlb_entries": { "$ref": "#/$defs/posint" },
-        "l2_tlb_entries": { "$ref": "#/$defs/posint" },
+        "l1i": {
+          "$ref": "#/$defs/cache"
+        },
+        "l1d": {
+          "$ref": "#/$defs/cache"
+        },
+        "l2": {
+          "$ref": "#/$defs/cache"
+        },
+        "l3_or_slc": {
+          "$ref": "#/$defs/cache"
+        },
+        "dram_bandwidth_gbs": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "dram_type": {
+          "type": "string"
+        },
+        "page_size_kb": {
+          "$ref": "#/$defs/posint"
+        },
+        "l1_dtlb_entries": {
+          "$ref": "#/$defs/posint"
+        },
+        "l2_tlb_entries": {
+          "$ref": "#/$defs/posint"
+        },
         "lsu": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["pipes", "burst_loads", "burst_stores", "sustained_mem_uops", "sustained_writes", "bytes_per_cycle_modes"],
+          "required": [
+            "pipes",
+            "burst_loads",
+            "burst_stores",
+            "sustained_mem_uops",
+            "sustained_writes",
+            "bytes_per_cycle_modes"
+          ],
           "properties": {
             "pipes": {
               "type": "array",
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["port", "load", "store"],
+                "required": [
+                  "port",
+                  "load",
+                  "store"
+                ],
                 "properties": {
-                  "port": { "type": "string" },
-                  "load": { "type": "boolean" },
-                  "store": { "type": "boolean" }
+                  "port": {
+                    "type": "string"
+                  },
+                  "load": {
+                    "type": "boolean"
+                  },
+                  "store": {
+                    "type": "boolean"
+                  }
                 }
               }
             },
-            "burst_loads": { "$ref": "#/$defs/posint" },
-            "burst_stores": { "$ref": "#/$defs/posint" },
-            "sustained_mem_uops": { "$ref": "#/$defs/posint" },
-            "sustained_writes": { "$ref": "#/$defs/posint" },
+            "burst_loads": {
+              "$ref": "#/$defs/posint"
+            },
+            "burst_stores": {
+              "$ref": "#/$defs/posint"
+            },
+            "sustained_mem_uops": {
+              "$ref": "#/$defs/posint"
+            },
+            "sustained_writes": {
+              "$ref": "#/$defs/posint"
+            },
             "bytes_per_cycle_modes": {
               "type": "array",
               "minItems": 1,
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["read", "write"],
+                "required": [
+                  "read",
+                  "write"
+                ],
                 "properties": {
-                  "read": { "type": "integer", "minimum": 0 },
-                  "write": { "type": "integer", "minimum": 0 }
+                  "read": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "write": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
                 }
               }
             }
@@ -187,57 +475,153 @@
         "load_to_use_cycles": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["ptr_chase", "alu", "ldp_second_reg", "simd", "cross_line_penalty"],
+          "required": [
+            "ptr_chase",
+            "alu",
+            "ldp_second_reg",
+            "simd",
+            "cross_line_penalty"
+          ],
           "properties": {
-            "ptr_chase": { "$ref": "#/$defs/posint" },
-            "alu": { "$ref": "#/$defs/posint" },
-            "ldp_second_reg": { "$ref": "#/$defs/posint" },
-            "simd": { "$ref": "#/$defs/posint" },
-            "cross_line_penalty": { "type": "integer", "minimum": 0 }
+            "ptr_chase": {
+              "$ref": "#/$defs/posint"
+            },
+            "alu": {
+              "$ref": "#/$defs/posint"
+            },
+            "ldp_second_reg": {
+              "$ref": "#/$defs/posint"
+            },
+            "simd": {
+              "$ref": "#/$defs/posint"
+            },
+            "cross_line_penalty": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         },
         "stlf_rules": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["description", "forwards", "latency_cycles"],
-            "properties": {
-              "description": { "type": "string" },
-              "forwards": { "type": "boolean" },
-              "latency_cycles": { "$ref": "#/$defs/optint" }
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "single_overlap_cycles",
+            "single_overlap_general_cycles",
+            "single_cross_64b_penalty",
+            "multi_store_merge_penalty_range",
+            "multi_store_cross_64b_fail_cycles"
+          ],
+          "properties": {
+            "single_overlap_cycles": {
+              "type": "number"
+            },
+            "single_overlap_general_cycles": {
+              "type": "number"
+            },
+            "single_cross_64b_penalty": {
+              "type": "number"
+            },
+            "multi_store_merge_penalty_range": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "multi_store_cross_64b_fail_cycles": {
+              "type": "number"
             }
           }
         }
       }
     },
-
     "clock": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["peak_ghz", "base_ghz", "sustained_thermal_factor"],
+      "required": [
+        "peak_ghz",
+        "base_ghz",
+        "sustained_thermal_factor"
+      ],
       "properties": {
-        "peak_ghz": { "type": "number", "exclusiveMinimum": 0 },
-        "base_ghz": { "type": ["number", "null"] },
-        "sustained_thermal_factor": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+        "peak_ghz": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "base_ghz": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sustained_thermal_factor": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "provenance": {
+      "description": "JSON pointer -> where the value came from. instruction_classes carry their own `source`.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^/"
+      },
+      "additionalProperties": {
+        "enum": [
+          "verified",
+          "spec",
+          "derived",
+          "estimate"
+        ]
       }
     }
   },
-
   "$defs": {
-    "posint": { "type": "integer", "minimum": 1 },
-    "optint": { "type": ["integer", "null"], "minimum": 0 },
-    "strings": { "type": "array", "items": { "type": "string" } },
+    "posint": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "optint": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "strings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "cache": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["size_kib", "line_bytes"],
+      "required": [
+        "size_kib",
+        "line_bytes"
+      ],
       "properties": {
-        "size_kib": { "$ref": "#/$defs/posint" },
-        "ways": { "$ref": "#/$defs/optint" },
-        "line_bytes": { "$ref": "#/$defs/posint" },
-        "latency_cycles": { "$ref": "#/$defs/optint" },
-        "shared": { "type": "boolean" }
+        "size_kib": {
+          "$ref": "#/$defs/posint"
+        },
+        "ways": {
+          "$ref": "#/$defs/optint"
+        },
+        "line_bytes": {
+          "$ref": "#/$defs/posint"
+        },
+        "latency_cycles": {
+          "$ref": "#/$defs/optint"
+        },
+        "shared": {
+          "type": "boolean"
+        }
       }
     }
   }

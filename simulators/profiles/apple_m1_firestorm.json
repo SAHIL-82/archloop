@@ -9,7 +9,8 @@
     "null means not specified; do not substitute a default silently.",
     "sustained_thermal_factor 0.95 is an unmeasured placeholder estimate.",
     "instruction_classes[].source marks each timing as spec, derived or estimate.",
-    "ROB and PRF sizes are approximate (reverse-engineered)."
+    "ROB and PRF sizes are approximate (reverse-engineered).",
+    "STLF values are recorded but not yet used: the engine assumes L1 hits."
   ],
   "isa": {
     "arch": "aarch64",
@@ -108,13 +109,20 @@
   "ooo": {
     "rob_model": "dual_coalesced",
     "coalesced_groups": 330,
+    "coalesced_group_max_uops": 7,
     "rename_retire_entries": 623,
     "rob_entries_estimate": null,
+    "rob_entries": null,
+    "retire_groups_per_cycle": 8,
+    "retire_renames_per_cycle": 16,
     "prf_int_64": 380,
     "prf_int_32_packed": null,
     "prf_fp_vec": 400,
     "prf_flags": 128,
-    "mispredict_penalty_cycles": null
+    "load_queue": 130,
+    "store_queue": 60,
+    "max_in_flight_branches": 144,
+    "mispredict_penalty_cycles": 14
   },
   "ports": [
     {
@@ -283,9 +291,9 @@
         "u5",
         "u6"
       ],
-      "uops": 2,
+      "uops": 1,
       "source": "spec",
-      "notes": "Shifted/extended register operand: 2 issues."
+      "notes": "Shifted/extended register operand: 1 dispatch uop, 2 ALU issues (rthroughput x ports)."
     },
     "int_csel": {
       "latency": 1,
@@ -660,11 +668,36 @@
       "simd": 5,
       "cross_line_penalty": 1
     },
-    "stlf_rules": []
+    "stlf_rules": {
+      "single_overlap_cycles": 6,
+      "single_overlap_general_cycles": 7.4,
+      "single_cross_64b_penalty": 1,
+      "multi_store_merge_penalty_range": [
+        1,
+        4
+      ],
+      "multi_store_cross_64b_fail_cycles": 27
+    }
   },
   "clock": {
     "peak_ghz": 3.228,
     "base_ghz": 3.2,
     "sustained_thermal_factor": 0.95
+  },
+  "provenance": {
+    "/clock/sustained_thermal_factor": "estimate",
+    "/memory/stlf_rules": "spec",
+    "/ooo/coalesced_group_max_uops": "estimate",
+    "/ooo/coalesced_groups": "spec",
+    "/ooo/load_queue": "verified",
+    "/ooo/max_in_flight_branches": "verified",
+    "/ooo/mispredict_penalty_cycles": "verified",
+    "/ooo/prf_flags": "spec",
+    "/ooo/prf_fp_vec": "spec",
+    "/ooo/prf_int_64": "spec",
+    "/ooo/rename_retire_entries": "spec",
+    "/ooo/retire_groups_per_cycle": "verified",
+    "/ooo/retire_renames_per_cycle": "verified",
+    "/ooo/store_queue": "verified"
   }
 }

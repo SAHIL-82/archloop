@@ -31,6 +31,11 @@ class Instruction:
     instruction_class: str = "unknown"
     fusion_group: int = None
     zero_cycle: str = None
+    address_regs: list = field(default_factory=list)
+    writeback_reg: str = None
+    accumulator_reg: str = None  # the addend of a multiply-accumulate
+    access_bytes: int = 0  # total memory bytes moved
+    dst_bits: dict = field(default_factory=dict)  # register -> width written
 
     def to_dict(self):
         return asdict(self)
@@ -113,6 +118,35 @@ def _regs_in(operand: str) -> list:
 def _is_vector_operand(operand: str) -> bool:
     t = operand.strip().lower().lstrip("{ ")
     return bool(re.match(r"^[vqdshb](\d|[12]\d|3[01])(?![\w])", t))
+
+
+_WIDTH_BYTES = {"q": 16, "d": 8, "s": 4, "h": 2, "b": 1, "x": 8, "w": 4}
+
+
+def _operand_bits(operand: str, arrangement: str) -> int:
+    t = operand.strip().lower().lstrip("{ ")
+    if t.startswith("v"):
+        shape = re.match(r"v\d+\.(\d*)([bhsdq])", t)
+        lanes, size = shape.groups() if shape else re.match(r"(\d*)([bhsdq])", arrangement or "16b").groups()
+        return 8 * _WIDTH_BYTES[size] * int(lanes or 1)
+    if t in ("sp", "fp", "lr", "xzr"):
+        return 64
+    return 8 * _WIDTH_BYTES.get(t[:1], 8)
+
+
+def _access_bytes(i: "Instruction", data_operands: list) -> int:
+    narrow = re.match(r"^(?:ld|st)(?:u|a|l|x|t|n)*r?s?([bhw])$", i.mnemonic)
+    total = 0
+    for operand in data_operands:
+        count = len(_regs_in(operand)) if operand.startswith("{") else 1
+        if narrow:
+            size = {"b": 1, "h": 2, "w": 4}[narrow.group(1)]
+        elif i.mnemonic == "ldpsw":
+            size = 4
+        else:
+            size = _operand_bits(operand, i.arrangement) // 8
+        total += size * count
+    return total
 
 
 # ---- decode -----------------------------------------------------------------
@@ -260,9 +294,12 @@ def decode_instruction(line: str, line_no: int = 0) -> Instruction:
             if any("}[" in o for o in ops[:mem_at]):  # single-lane load keeps the other lanes
                 src += data
         src += address
+        i.address_regs = address
+        i.access_bytes = _access_bytes(i, ops[:mem_at])
         post_index = ops[mem_at + 1:]
         if ops[mem_at].endswith("!") or post_index:
             dst += address[:1]
+            i.writeback_reg = address[0] if address else None
             for o in post_index:
                 src += _regs_in(o)
     elif ops:
@@ -284,6 +321,19 @@ def decode_instruction(line: str, line_no: int = 0) -> Instruction:
 
     i.dst_regs = list(dict.fromkeys(dst))
     i.src_regs = list(dict.fromkeys(src))
+    for operand in ops[:mem_at] if mem_at is not None else ops[:1]:
+        for reg in _regs_in(operand):
+            if reg in i.dst_regs:
+                i.dst_bits[reg] = _operand_bits(operand, arrangement)
+    if i.writeback_reg:
+        i.dst_bits[i.writeback_reg] = 64
+    if len(ops) == 4 and head in ("madd", "msub", "smaddl", "umaddl", "smsubl", "umsubl", "fmadd", "fmsub",
+                                  "fnmadd", "fnmsub"):
+        if _reg(ops[3]) not in [_reg(o) for o in ops[1:3]]:
+            i.accumulator_reg = _reg(ops[3])
+    elif head in _ACCUMULATORS and i.dst_regs:
+        if i.dst_regs[0] not in [r for o in ops[1:] for r in _regs_in(o)]:
+            i.accumulator_reg = i.dst_regs[0]
     i.instruction_class = _classify(i, any(_is_vector_operand(o) for o in ops))
     tag_zero_cycle(i)
     return i

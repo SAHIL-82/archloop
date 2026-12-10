@@ -11,7 +11,8 @@
     "instruction_classes[].source marks each timing as spec, derived or estimate.",
     "ROB ~680 is an estimate.",
     "L2 and SLC sizes are for the base M3.",
-    "8 int ALUs take u1-u8, so LSU is u9-u12 and FP/SIMD u13-u16. The placement of the two extra ALUs (plain ALU only) is an estimate."
+    "8 int ALUs take u1-u8, so LSU is u9-u12 and FP/SIMD u13-u16. The placement of the two extra ALUs (plain ALU only) is an estimate.",
+    "STLF values are recorded but not yet used: the engine assumes L1 hits."
   ],
   "isa": {
     "arch": "aarch64",
@@ -111,14 +112,21 @@
   },
   "ooo": {
     "rob_model": "dual_coalesced",
-    "coalesced_groups": null,
-    "rename_retire_entries": null,
+    "coalesced_groups": 360,
+    "coalesced_group_max_uops": 7,
+    "rename_retire_entries": 680,
     "rob_entries_estimate": 680,
-    "prf_int_64": null,
+    "rob_entries": null,
+    "retire_groups_per_cycle": 8,
+    "retire_renames_per_cycle": 16,
+    "prf_int_64": 380,
     "prf_int_32_packed": null,
-    "prf_fp_vec": null,
-    "prf_flags": null,
-    "mispredict_penalty_cycles": null
+    "prf_fp_vec": 420,
+    "prf_flags": 140,
+    "load_queue": 150,
+    "store_queue": 70,
+    "max_in_flight_branches": 144,
+    "mispredict_penalty_cycles": 15
   },
   "ports": [
     {
@@ -307,9 +315,9 @@
         "u7",
         "u8"
       ],
-      "uops": 2,
+      "uops": 1,
       "source": "spec",
-      "notes": "Shifted/extended register operand: 2 issues."
+      "notes": "Shifted/extended register operand: 1 dispatch uop, 2 ALU issues (rthroughput x ports)."
     },
     "int_csel": {
       "latency": 1,
@@ -684,11 +692,37 @@
       "simd": 5,
       "cross_line_penalty": 1
     },
-    "stlf_rules": []
+    "stlf_rules": {
+      "single_overlap_cycles": 6,
+      "single_overlap_general_cycles": 7.4,
+      "single_cross_64b_penalty": 1,
+      "multi_store_merge_penalty_range": [
+        1,
+        4
+      ],
+      "multi_store_cross_64b_fail_cycles": 27
+    }
   },
   "clock": {
     "peak_ghz": 4.056,
     "base_ghz": null,
     "sustained_thermal_factor": 0.92
+  },
+  "provenance": {
+    "/clock/sustained_thermal_factor": "estimate",
+    "/memory/stlf_rules": "spec",
+    "/ooo/coalesced_group_max_uops": "estimate",
+    "/ooo/coalesced_groups": "estimate",
+    "/ooo/load_queue": "estimate",
+    "/ooo/max_in_flight_branches": "estimate",
+    "/ooo/mispredict_penalty_cycles": "estimate",
+    "/ooo/prf_flags": "estimate",
+    "/ooo/prf_fp_vec": "estimate",
+    "/ooo/prf_int_64": "estimate",
+    "/ooo/rename_retire_entries": "estimate",
+    "/ooo/retire_groups_per_cycle": "estimate",
+    "/ooo/retire_renames_per_cycle": "estimate",
+    "/ooo/rob_entries_estimate": "estimate",
+    "/ooo/store_queue": "estimate"
   }
 }

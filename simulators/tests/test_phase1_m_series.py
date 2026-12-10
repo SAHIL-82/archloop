@@ -1,6 +1,5 @@
 import json
 import logging
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -11,7 +10,7 @@ from simulators.frontend import compiler_driver as driver
 from simulators.profiles import loader
 
 SIM_DIR = Path(__file__).resolve().parents[1]
-PROFILE_IDS = ["apple_m1_firestorm", "apple_m3_everest", "apple_m4_everest"]
+PROFILE_IDS = ["apple_m1_firestorm", "apple_m3_everest", "apple_m4_everest", "llvm_cyclone_baseline"]
 
 DOT = """
 #include <cstddef>
@@ -25,7 +24,7 @@ float dot(const float* a, const float* b, size_t n) {
 
 # ---- profiles ---------------------------------------------------------------
 
-def test_registry_lists_the_three_apple_profiles():
+def test_registry_lists_every_profile():
     assert loader.list_profiles() == PROFILE_IDS
     assert loader.get_profile("apple-m4")["id"] == "apple_m4_everest"
     with pytest.raises(KeyError, match="apple_m1_firestorm"):
@@ -84,7 +83,7 @@ def _sample_trace():
         "report": [{"core": 0, "cycles": 4, "retired": 1, "ipc": 0.25, "cpi": 4.0, "dispatch_rate": 0.25,
                     "breakdown": [{"name": "RAW hazard", "count": 1}], "single": [], "bottleneck": "RAW hazard"}],
         "verification_card": {"functional_status": "not_run", "predicted_speedup_range": None,
-                              "directional_confidence": "low", "bottleneck_before": None,
+                              "directional_confidence": "WithinNoise", "bottleneck_before": None,
                               "bottleneck_after": None, "calibration_note": "hand-built sample"},
     }
 
@@ -265,17 +264,3 @@ Lloh0:
     loops = parser.find_hot_loops(parser.parse_asm(asm))
     assert [(l.label, l.depth, l.symbol) for l in loops] == [("LBB0_2", 2, "f"), ("LBB0_1", 1, "f")]
     assert [i.mnemonic for i in loops[0].instructions] == ["add", "cmp", "b.ne"]
-
-
-# ---- isolation --------------------------------------------------------------
-
-def test_only_new_files_under_simulators():
-    """Phase 1 guard. Skips once simulators/ is committed, so later work elsewhere is unaffected."""
-    try:
-        out = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=SIM_DIR.parent,
-                             capture_output=True, text=True, check=True).stdout.splitlines()
-    except (OSError, subprocess.CalledProcessError):
-        pytest.skip("not a git checkout")
-    if not any(line[3:].startswith("simulators/") and line[:2] in ("??", "A ", "AM") for line in out):
-        pytest.skip("simulators/ already committed")
-    assert [line for line in out if not (line[3:].startswith("simulators/") and line[:2] in ("??", "A ", "AM"))] == []
