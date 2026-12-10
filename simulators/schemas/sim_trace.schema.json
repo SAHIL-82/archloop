@@ -1,0 +1,481 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "archloop/simulators/sim_trace.schema.json",
+  "title": "ArchLoop simulation result and cycle trace",
+  "description": "Follows the event model of cell-spu-sim's spu-trace v1. JSONL form: the header object on line 1, then one event per line. Event cycles `c` must never decrease (not expressible in JSON Schema; producers must guarantee it). The SPU viewer needs an adapter: header.schema, `core` -> `spe`, and `insn` differ.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "header",
+    "events",
+    "report",
+    "verification_card"
+  ],
+  "properties": {
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "version",
+        "profile",
+        "cores",
+        "ports"
+      ],
+      "properties": {
+        "schema": {
+          "const": "archloop-sim-trace"
+        },
+        "version": {
+          "const": 1
+        },
+        "profile": {
+          "type": "string"
+        },
+        "cores": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ports": {
+          "description": "Maps an event's integer `pipe` to an execution port id.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "index",
+              "id"
+            ],
+            "properties": {
+              "index": {
+                "$ref": "#/$defs/uint"
+              },
+              "id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "report": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/core_report"
+      }
+    },
+    "verification_card": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "functional_status",
+        "predicted_speedup_range",
+        "directional_confidence",
+        "bottleneck_before",
+        "bottleneck_after",
+        "calibration_note"
+      ],
+      "properties": {
+        "functional_status": {
+          "enum": [
+            "pass",
+            "fail",
+            "not_run"
+          ]
+        },
+        "predicted_speedup_range": {
+          "description": "[low, high] multiplier, or null when no prediction was made.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "directional_confidence": {
+          "enum": [
+            "High",
+            "Medium",
+            "WithinNoise"
+          ]
+        },
+        "bottleneck_before": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bottleneck_after": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "calibration_note": {
+          "type": "string"
+        },
+        "calibration": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "speedup_band_pct": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "speedup_band_source": {
+          "type": "string"
+        },
+        "work_per_iter": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "cyclone_comparison": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "model_agreement": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "roofline": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "memory_warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "uint": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "event": {
+      "type": "object",
+      "required": [
+        "c",
+        "core",
+        "comp",
+        "kind",
+        "seq",
+        "pc",
+        "insn",
+        "flags"
+      ],
+      "properties": {
+        "c": {
+          "$ref": "#/$defs/uint",
+          "maximum": 4999999
+        },
+        "core": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "comp": {
+          "enum": [
+            "fetch",
+            "decode",
+            "rename",
+            "dispatch",
+            "issue",
+            "regfile",
+            "forward",
+            "pipe",
+            "branch",
+            "ls",
+            "diag"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "fetch",
+            "decode",
+            "rename",
+            "dispatch",
+            "issue",
+            "stage_enter",
+            "stall",
+            "bypass",
+            "flush",
+            "insn_execute"
+          ]
+        },
+        "seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "pc": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]+$"
+        },
+        "insn": {
+          "description": "Assembly text (spu-trace carries a hex instruction word).",
+          "type": "string"
+        },
+        "flags": {
+          "$ref": "#/$defs/uint"
+        },
+        "pipe": {
+          "$ref": "#/$defs/uint"
+        },
+        "slot": {
+          "$ref": "#/$defs/uint"
+        },
+        "stage": {
+          "$ref": "#/$defs/uint"
+        },
+        "latency": {
+          "$ref": "#/$defs/uint"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "detail": {
+          "$ref": "#/$defs/uint"
+        },
+        "reg": {
+          "type": "string"
+        },
+        "producer_seq": {
+          "$ref": "#/$defs/uint"
+        },
+        "producer_stage": {
+          "$ref": "#/$defs/uint"
+        },
+        "target": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]+$"
+        },
+        "zero_cycle": {
+          "enum": [
+            "zero_idiom",
+            "move_elim",
+            "nop",
+            "branch"
+          ]
+        },
+        "fused": {
+          "type": "boolean"
+        },
+        "cause": {
+          "type": "string"
+        }
+      },
+      "unevaluatedProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "issue"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "pipe",
+              "slot"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "stage_enter"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "pipe",
+              "stage",
+              "latency"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "stall"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "raw_hazard",
+                  "waw_hazard",
+                  "pipe_conflict",
+                  "branch_flush",
+                  "sync",
+                  "ls_busy",
+                  "fetch_empty",
+                  "ROB_FULL",
+                  "PRF_INT_FULL",
+                  "PRF_FP_FULL",
+                  "PRF_FLAGS_FULL",
+                  "LSQ_FULL",
+                  "BRANCH_LIMIT",
+                  "PORT_CONTENTION",
+                  "RAW_DEP",
+                  "DISPATCH_WIDTH",
+                  "LSU_BANDWIDTH",
+                  "L1D_MISS_L2",
+                  "L2_MISS_SLC",
+                  "DRAM_MISS",
+                  "L1_DTLB_MISS",
+                  "STLF_64B_FAIL",
+                  "PAGE_16K_CROSS"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "bypass"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reg",
+              "producer_seq",
+              "producer_stage"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "flush"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason",
+              "target"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "start",
+                  "mispredict",
+                  "sync",
+                  "interrupt"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "count"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "count": {
+          "$ref": "#/$defs/uint"
+        }
+      }
+    },
+    "core_report": {
+      "description": "Superset of cell-spu-sim's SpeReport.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "core",
+        "cycles",
+        "retired",
+        "ipc",
+        "cpi",
+        "dispatch_rate",
+        "breakdown",
+        "single",
+        "bottleneck"
+      ],
+      "properties": {
+        "core": {
+          "$ref": "#/$defs/uint"
+        },
+        "cycles": {
+          "$ref": "#/$defs/uint"
+        },
+        "retired": {
+          "$ref": "#/$defs/uint"
+        },
+        "ipc": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cpi": {
+          "type": "number",
+          "minimum": 0
+        },
+        "dispatch_rate": {
+          "type": "number",
+          "minimum": 0
+        },
+        "breakdown": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/row"
+          }
+        },
+        "single": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/row"
+          }
+        },
+        "bottleneck": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

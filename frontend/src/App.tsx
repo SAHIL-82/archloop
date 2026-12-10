@@ -13,6 +13,7 @@ import { FailureLog } from './components/FailureLog'
 import { FinalOutputCard } from './components/FinalOutputCard'
 import { Header } from './components/Header'
 import { RemarksPanel } from './components/RemarksPanel'
+import { SimulatorLauncher } from './components/simulator/SimulatorLauncher'
 import { computeCustomSteps, computeSteps, type Phase, Stepper } from './components/Stepper'
 import { TrustBadge } from './components/TrustBadge'
 import { type BannerInfo, Badge, bannerFromError, Card, ErrorBanner } from './components/ui/ui'
@@ -279,6 +280,7 @@ export default function App() {
             {exec && <FinalOutputCard exec={exec} run={run} />}
           </>
         )}
+        {hasRun && <SimulatorLauncher original={isCustom ? custom?.before_code : isNeg ? sys?.negative_control_source : sys?.baseline_source} optimized={isCustom ? custom?.after_code : isNeg ? null : candidateText} />}
       </section>
       </main>
       {logOpen && <FailureLog data={failures} onClose={() => setLogOpen(false)} onRefresh={() => void loadFailures()} />}

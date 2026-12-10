@@ -1,0 +1,756 @@
+{
+  "id": "apple_m3_everest",
+  "schema_version": 1,
+  "vendor": "Apple",
+  "family": "apple_silicon",
+  "core_name": "Everest Gen 2 (M3 P-core)",
+  "calibration_status": "mixed",
+  "notes": [
+    "null means not specified; do not substitute a default silently.",
+    "sustained_thermal_factor 0.92 is an unmeasured placeholder estimate.",
+    "instruction_classes[].source marks each timing as spec, derived or estimate.",
+    "ROB ~680 is an estimate.",
+    "L2 and SLC sizes are for the base M3.",
+    "8 int ALUs take u1-u8, so LSU is u9-u12 and FP/SIMD u13-u16. The placement of the two extra ALUs (plain ALU only) is an estimate.",
+    "SLC latency is slc_latency_ns at peak_ghz, as DRAM latency is."
+  ],
+  "isa": {
+    "arch": "aarch64",
+    "target_triple": "arm64-apple-macosx",
+    "mcpu": "apple-m3",
+    "simd_bits": 128,
+    "extensions": [
+      "neon",
+      "fp16",
+      "dotprod",
+      "aes",
+      "sha2",
+      "crc",
+      "lse",
+      "bf16",
+      "i8mm"
+    ],
+    "forbidden_flags": [],
+    "llvm_quirks": [
+      {
+        "id": "cyclone_sched_model",
+        "description": "Upstream LLVM maps M1-M4 onto the 2013 A7 CycloneModel (6-wide, 2 loads, 8c FMLA).",
+        "impact": "Stock llvm-mca overpredicts L1 dot-product cost by +50% to +167%."
+      }
+    ]
+  },
+  "frontend": {
+    "fetch_width": 16,
+    "decode_width": 9,
+    "dispatch_width": 9,
+    "macro_fusion_rules": [
+      {
+        "first": [
+          "cmp",
+          "cmn",
+          "subs",
+          "adds",
+          "tst",
+          "ands"
+        ],
+        "second": [
+          "b.cond"
+        ],
+        "condition": "adjacent"
+      },
+      {
+        "first": [
+          "sub"
+        ],
+        "second": [
+          "cbz",
+          "cbnz"
+        ],
+        "condition": "same_register"
+      },
+      {
+        "first": [
+          "aese"
+        ],
+        "second": [
+          "aesmc"
+        ],
+        "condition": "same_register"
+      }
+    ],
+    "rename_elimination_rules": [
+      {
+        "pattern": "nop",
+        "kind": "nop",
+        "width_bits": null
+      },
+      {
+        "pattern": "b label",
+        "kind": "branch",
+        "width_bits": null
+      },
+      {
+        "pattern": "mov x, #0",
+        "kind": "zero_idiom",
+        "width_bits": 64
+      },
+      {
+        "pattern": "mov x, x",
+        "kind": "move_elim",
+        "width_bits": 64
+      },
+      {
+        "pattern": "mov v.16b, v.16b",
+        "kind": "move_elim",
+        "width_bits": 128
+      }
+    ],
+    "non_idioms": [
+      "eor x, x, x",
+      "sub x, x, x"
+    ]
+  },
+  "ooo": {
+    "rob_model": "dual_coalesced",
+    "coalesced_groups": 360,
+    "coalesced_group_max_uops": 7,
+    "rename_retire_entries": 680,
+    "rob_entries_estimate": 680,
+    "rob_entries": null,
+    "retire_groups_per_cycle": 8,
+    "retire_renames_per_cycle": 16,
+    "prf_int_64": 380,
+    "prf_int_32_packed": null,
+    "prf_fp_vec": 420,
+    "prf_flags": 140,
+    "load_queue": 150,
+    "store_queue": 70,
+    "max_in_flight_branches": 144,
+    "mispredict_penalty_cycles": 15
+  },
+  "ports": [
+    {
+      "index": 0,
+      "id": "u1",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "flags",
+        "csel",
+        "branch"
+      ]
+    },
+    {
+      "index": 1,
+      "id": "u2",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "flags",
+        "csel",
+        "branch",
+        "branch_indirect",
+        "pac"
+      ]
+    },
+    {
+      "index": 2,
+      "id": "u3",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "flags",
+        "csel"
+      ]
+    },
+    {
+      "index": 3,
+      "id": "u4",
+      "kind": "int",
+      "capabilities": [
+        "alu"
+      ]
+    },
+    {
+      "index": 4,
+      "id": "u5",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "mul",
+        "div"
+      ]
+    },
+    {
+      "index": 5,
+      "id": "u6",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "mul",
+        "madd",
+        "crc"
+      ]
+    },
+    {
+      "index": 6,
+      "id": "u7",
+      "kind": "int",
+      "capabilities": [
+        "alu"
+      ]
+    },
+    {
+      "index": 7,
+      "id": "u8",
+      "kind": "int",
+      "capabilities": [
+        "alu"
+      ]
+    },
+    {
+      "index": 8,
+      "id": "u9",
+      "kind": "lsu",
+      "capabilities": [
+        "store"
+      ]
+    },
+    {
+      "index": 9,
+      "id": "u10",
+      "kind": "lsu",
+      "capabilities": [
+        "load",
+        "store"
+      ]
+    },
+    {
+      "index": 10,
+      "id": "u11",
+      "kind": "lsu",
+      "capabilities": [
+        "load"
+      ]
+    },
+    {
+      "index": 11,
+      "id": "u12",
+      "kind": "lsu",
+      "capabilities": [
+        "load"
+      ]
+    },
+    {
+      "index": 12,
+      "id": "u13",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp",
+        "simd",
+        "crypto"
+      ]
+    },
+    {
+      "index": 13,
+      "id": "u14",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp",
+        "simd",
+        "crypto"
+      ]
+    },
+    {
+      "index": 14,
+      "id": "u15",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp",
+        "simd",
+        "crypto"
+      ]
+    },
+    {
+      "index": 15,
+      "id": "u16",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp",
+        "simd",
+        "crypto",
+        "fdiv",
+        "fsqrt",
+        "fcmp"
+      ]
+    }
+  ],
+  "instruction_classes": {
+    "int_alu": {
+      "latency": 1,
+      "rthroughput": 0.125,
+      "ports": [
+        "u1",
+        "u2",
+        "u3",
+        "u4",
+        "u5",
+        "u6",
+        "u7",
+        "u8"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "int_alu_shifted": {
+      "latency": 2,
+      "rthroughput": 0.25,
+      "ports": [
+        "u1",
+        "u2",
+        "u3",
+        "u4",
+        "u5",
+        "u6",
+        "u7",
+        "u8"
+      ],
+      "uops": 1,
+      "source": "spec",
+      "notes": "Shifted/extended register operand: 1 dispatch uop, 2 ALU issues (rthroughput x ports)."
+    },
+    "int_csel": {
+      "latency": 1,
+      "rthroughput": 0.3333,
+      "ports": [
+        "u1",
+        "u2",
+        "u3"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "int_mul": {
+      "latency": 3,
+      "rthroughput": 0.5,
+      "ports": [
+        "u5",
+        "u6"
+      ],
+      "uops": 1,
+      "source": "spec"
+    },
+    "int_madd": {
+      "latency": 3,
+      "rthroughput": 1.0,
+      "ports": [
+        "u6"
+      ],
+      "uops": 1,
+      "source": "spec",
+      "accumulate_latency": 1
+    },
+    "int_div": {
+      "latency": 7,
+      "rthroughput": 2.0,
+      "ports": [
+        "u5"
+      ],
+      "uops": 1,
+      "source": "spec",
+      "latency_max": 9
+    },
+    "int_crc": {
+      "latency": 3,
+      "rthroughput": 1.0,
+      "ports": [
+        "u6"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "branch": {
+      "latency": 1,
+      "rthroughput": 0.5,
+      "ports": [
+        "u1",
+        "u2"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "branch_indirect": {
+      "latency": 1,
+      "rthroughput": 1.0,
+      "ports": [
+        "u2"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "load": {
+      "latency": 4,
+      "rthroughput": 0.3333,
+      "ports": [
+        "u10",
+        "u11",
+        "u12"
+      ],
+      "uops": 1,
+      "source": "spec",
+      "notes": "Consumer-dependent; see memory.load_to_use_cycles."
+    },
+    "load_pair": {
+      "latency": 4,
+      "rthroughput": 0.3333,
+      "ports": [
+        "u10",
+        "u11",
+        "u12"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "Consumer-dependent; see memory.load_to_use_cycles."
+    },
+    "store": {
+      "latency": 1,
+      "rthroughput": 0.5,
+      "ports": [
+        "u9",
+        "u10"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "store_pair": {
+      "latency": 1,
+      "rthroughput": 0.5,
+      "ports": [
+        "u9",
+        "u10"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "simd_int_add": {
+      "latency": 2,
+      "rthroughput": 0.25,
+      "ports": [
+        "u13",
+        "u14",
+        "u15",
+        "u16"
+      ],
+      "uops": 1,
+      "source": "spec"
+    },
+    "simd_int_mul": {
+      "latency": 3,
+      "rthroughput": 0.25,
+      "ports": [
+        "u13",
+        "u14",
+        "u15",
+        "u16"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "simd_logic": {
+      "latency": 2,
+      "rthroughput": 0.25,
+      "ports": [
+        "u13",
+        "u14",
+        "u15",
+        "u16"
+      ],
+      "uops": 1,
+      "source": "estimate",
+      "notes": "Vector logic, move, immediate and permute."
+    },
+    "simd_dot": {
+      "latency": 3,
+      "rthroughput": 0.25,
+      "ports": [
+        "u13",
+        "u14",
+        "u15",
+        "u16"
+      ],
+      "uops": 1,
+      "source": "spec"
+    },
+    "fp_add": {
+      "latency": 3,
+      "rthroughput": 0.25,
+      "ports": [
+        "u13",
+        "u14",
+        "u15",
+        "u16"
+      ],
+      "uops": 1,
+      "source": "spec"
+    },
+    "fp_convert": {
+      "latency": 3,
+      "rthroughput": 0.25,
+      "ports": [
+        "u13",
+        "u14",
+        "u15",
+        "u16"
+      ],
+      "uops": 1,
+      "source": "spec"
+    },
+    "fp_mul": {
+      "latency": 4,
+      "rthroughput": 0.25,
+      "ports": [
+        "u13",
+        "u14",
+        "u15",
+        "u16"
+      ],
+      "uops": 1,
+      "source": "spec"
+    },
+    "fp_fma": {
+      "latency": 4,
+      "rthroughput": 0.25,
+      "ports": [
+        "u13",
+        "u14",
+        "u15",
+        "u16"
+      ],
+      "uops": 1,
+      "source": "spec"
+    },
+    "fp_move": {
+      "latency": 2,
+      "rthroughput": 0.25,
+      "ports": [
+        "u13",
+        "u14",
+        "u15",
+        "u16"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "fp_compare": {
+      "latency": 3,
+      "rthroughput": 1.0,
+      "ports": [
+        "u16"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "fp_div_s": {
+      "latency": 8,
+      "rthroughput": 1.0,
+      "ports": [
+        "u16"
+      ],
+      "uops": 1,
+      "source": "spec"
+    },
+    "fp_div_d": {
+      "latency": 10,
+      "rthroughput": 1.0,
+      "ports": [
+        "u16"
+      ],
+      "uops": 1,
+      "source": "spec"
+    },
+    "fp_sqrt_s": {
+      "latency": 10,
+      "rthroughput": 2.0,
+      "ports": [
+        "u16"
+      ],
+      "uops": 1,
+      "source": "spec"
+    },
+    "fp_sqrt_d": {
+      "latency": 13,
+      "rthroughput": 2.0,
+      "ports": [
+        "u16"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "gpr_simd_xfer": {
+      "latency": 6,
+      "rthroughput": null,
+      "ports": [
+        "u13",
+        "u14",
+        "u15",
+        "u16"
+      ],
+      "uops": 1,
+      "source": "spec",
+      "notes": "FMOV between GPR and SIMD; throughput not specified."
+    },
+    "crypto_aes": {
+      "latency": 3,
+      "rthroughput": 0.25,
+      "ports": [
+        "u13",
+        "u14",
+        "u15",
+        "u16"
+      ],
+      "uops": 1,
+      "source": "estimate"
+    },
+    "nop": {
+      "latency": 0,
+      "rthroughput": null,
+      "ports": [],
+      "uops": 1,
+      "source": "derived"
+    }
+  },
+  "memory": {
+    "l1i": {
+      "size_kib": 192,
+      "ways": 6,
+      "line_bytes": 64
+    },
+    "l1d": {
+      "size_kib": 128,
+      "ways": 8,
+      "line_bytes": 64
+    },
+    "l2": {
+      "size_kib": 16384,
+      "line_bytes": 128,
+      "latency_cycles": 14,
+      "shared": true,
+      "ways": 16
+    },
+    "l3_or_slc": {
+      "size_kib": 8192,
+      "line_bytes": 128,
+      "latency_cycles": null,
+      "shared": true,
+      "ways": 16
+    },
+    "dram_bandwidth_gbs": 100,
+    "dram_type": "LPDDR5",
+    "page_size_kb": 16,
+    "l1_dtlb_entries": 160,
+    "l2_tlb_entries": 3072,
+    "lsu": {
+      "pipes": [
+        {
+          "port": "u9",
+          "load": false,
+          "store": true
+        },
+        {
+          "port": "u10",
+          "load": true,
+          "store": true
+        },
+        {
+          "port": "u11",
+          "load": true,
+          "store": false
+        },
+        {
+          "port": "u12",
+          "load": true,
+          "store": false
+        }
+      ],
+      "burst_loads": 3,
+      "burst_stores": 2,
+      "sustained_mem_uops": 4,
+      "sustained_writes": 2,
+      "bytes_per_cycle_modes": [
+        {
+          "read": 48,
+          "write": 16
+        },
+        {
+          "read": 32,
+          "write": 32
+        }
+      ]
+    },
+    "load_to_use_cycles": {
+      "ptr_chase": 3,
+      "alu": 4,
+      "ldp_second_reg": 4,
+      "simd": 5,
+      "cross_line_penalty": 1
+    },
+    "stlf_rules": {
+      "single_overlap_cycles": 6,
+      "single_overlap_general_cycles": 7.4,
+      "single_cross_64b_penalty": 1,
+      "multi_store_merge_penalty_range": [
+        1,
+        4
+      ],
+      "multi_store_cross_64b_fail_cycles": 27
+    },
+    "hierarchy": {
+      "l2_ways": 16,
+      "l2_latency_cycles": 14,
+      "l2_bytes_per_cycle": 32,
+      "slc_ways": 16,
+      "slc_latency_ns": 12,
+      "slc_bytes_per_cycle": 24,
+      "dram_latency_ns": 100,
+      "dram_efficiency": 0.85,
+      "tlb_l2_hit_cycles": 6,
+      "page_walk_cycles": 30,
+      "page_cross_penalty": 28,
+      "unaligned_penalty": 1
+    }
+  },
+  "clock": {
+    "peak_ghz": 4.056,
+    "base_ghz": null,
+    "sustained_thermal_factor": 0.92
+  },
+  "provenance": {
+    "/clock/sustained_thermal_factor": "estimate",
+    "/memory/hierarchy/dram_efficiency": "spec",
+    "/memory/hierarchy/dram_latency_ns": "spec",
+    "/memory/hierarchy/l2_bytes_per_cycle": "estimate",
+    "/memory/hierarchy/l2_latency_cycles": "spec",
+    "/memory/hierarchy/l2_ways": "estimate",
+    "/memory/hierarchy/page_cross_penalty": "spec",
+    "/memory/hierarchy/page_walk_cycles": "estimate",
+    "/memory/hierarchy/slc_bytes_per_cycle": "estimate",
+    "/memory/hierarchy/slc_latency_ns": "spec",
+    "/memory/hierarchy/slc_ways": "spec",
+    "/memory/hierarchy/tlb_l2_hit_cycles": "spec",
+    "/memory/hierarchy/unaligned_penalty": "spec",
+    "/memory/stlf_rules": "spec",
+    "/ooo/coalesced_group_max_uops": "estimate",
+    "/ooo/coalesced_groups": "estimate",
+    "/ooo/load_queue": "estimate",
+    "/ooo/max_in_flight_branches": "estimate",
+    "/ooo/mispredict_penalty_cycles": "estimate",
+    "/ooo/prf_flags": "estimate",
+    "/ooo/prf_fp_vec": "estimate",
+    "/ooo/prf_int_64": "estimate",
+    "/ooo/rename_retire_entries": "estimate",
+    "/ooo/retire_groups_per_cycle": "estimate",
+    "/ooo/retire_renames_per_cycle": "estimate",
+    "/ooo/rob_entries_estimate": "estimate",
+    "/ooo/store_queue": "estimate"
+  }
+}

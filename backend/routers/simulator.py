@@ -1,0 +1,238 @@
+"""Silicon simulator endpoints under /api/simulator.
+
+Static prediction only: submitted code is compiled to assembly and analysed, never run.
+"""
+import re
+import sys
+import threading
+
+from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from services import custom_cpp, safety
+from services.paths import INCLUDE, ROOT
+
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))  # for the `simulators` package
+
+from simulators.calibration import report as calibration_report  # noqa: E402
+from simulators.engine import compare as sim  # noqa: E402
+from simulators.engine.trace_gen import TraceUnknown  # noqa: E402
+from simulators.frontend.compiler_driver import CompileError  # noqa: E402
+from simulators.profiles.loader import get_profile, list_profiles  # noqa: E402
+
+router = APIRouter(prefix="/api/simulator", tags=["simulator"])
+
+MAX_HEADER_BYTES = 64 * 1024
+WORKING_SET_RANGE = (1 << 10, 256 << 20)
+KERNEL_HEADERS = custom_cpp.ALLOWED_HEADERS | {"climits"}
+ENTRY_POINTS = ("run_candidate_soa", "baseline_kernel", "negative_control")
+TYPES_INCLUDE = '#include "telemetry_types.hpp"'
+
+FAMILY_LABELS = {"apple_silicon": "Apple Silicon", "intel_x86_64": "x86-64", "amd_x86_64": "x86-64",
+                 "x86_64": "x86-64", "snapdragon": "Snapdragon X Elite", "arm_mobile": "Mobile ARM"}
+PLANNED = ("x86-64", "Snapdragon X Elite", "Mobile ARM")
+
+_busy = threading.Lock()  # one simulation at a time: they are CPU bound
+
+
+class RunReq(BaseModel):
+    profile_id: str
+    cpp_code: str
+    working_set_bytes: int | None = None
+    mode: str = "peak"
+    work_per_iter: int | None = None
+
+
+class CompareReq(BaseModel):
+    profile_id: str
+    original_cpp: str
+    optimized_cpp: str
+    working_set_bytes: int | None = None
+    mode: str = "peak"
+    work_per_iter: list[int] | None = None
+
+
+class Rejected(ValueError):
+    pass
+
+
+def _error(status: int, message: str):
+    return JSONResponse(status_code=status, content={"error": message[:4000]})
+
+
+# ---- screening -------------------------------------------------------------
+
+def _normalize(code: str) -> str:
+    """The text the preprocessor will really see: lines spliced, comments blanked.
+
+    Everything below screens this text, and this exact text is what gets compiled, so a
+    directive cannot hide behind a comment, a line splice or an unusual spelling.
+    """
+    code = code.replace("\r\n", "\n").replace("\r", "\n")
+    code = re.sub(r"\\[ \t\f\v]*\n", "", code)
+    if 'R"' in code or "%:" in code or "??" in code:
+        raise Rejected("blocked construct (raw string, digraph or trigraph)")
+    code = safety._TOKEN.sub(lambda m: " " if m["comment"] else m[0], code)
+    if not all(c in "\n\t" or " " <= c <= "~" for c in code):
+        raise Rejected("code outside comments must be plain ASCII")
+    return code
+
+
+def _check_kernel_header(code: str):
+    """ArchLoop's own kernel headers: the Agnes blocklist plus a strict directive list."""
+    bad = safety.check_kernel(code)
+    if bad:
+        raise Rejected(bad)
+    for line in code.split("\n"):
+        directive = re.match(r"\s*#\s*(\w*)\s*(.*?)\s*$", line)
+        if not directive:
+            continue
+        name, rest = directive.groups()
+        if name == "include":
+            system = re.fullmatch(r"<([\w./]+)>", rest)
+            if rest != '"telemetry_types.hpp"' and not (system and system[1] in KERNEL_HEADERS):
+                raise Rejected(f"blocked #include {rest}")
+        elif name == "pragma":
+            if rest != "once" and not rest.startswith("clang loop"):
+                raise Rejected(f"blocked #pragma {rest}")
+        elif name not in ("define", "ifdef", "ifndef", "if", "else", "elif", "endif", "undef", ""):
+            raise Rejected(f"unsupported preprocessor directive #{name}")
+
+
+def prepare(code: str):
+    """Screen submitted code and return (compilable source, entry function or None)."""
+    if not code.strip():
+        raise Rejected("code must be a non-empty string")
+    if len(code.encode("utf-8", "replace")) > MAX_HEADER_BYTES:
+        raise Rejected(f"code exceeds {MAX_HEADER_BYTES} bytes")
+    code = _normalize(code)
+    if not any(line.strip() == TYPES_INCLUDE for line in code.split("\n")):
+        bad = custom_cpp.validate(code)  # the same rules as /api/custom_cpp
+        if bad:
+            raise Rejected(bad)
+        return code, None
+
+    _check_kernel_header(code)
+    types = (INCLUDE / "telemetry_types.hpp").read_text().replace("#pragma once", "")
+    code = re.sub(r"^\s*#\s*pragma\s+once\s*$", "", code, flags=re.M)
+    code = code.replace(TYPES_INCLUDE, types, 1)
+    # Header functions are `inline`, so only referenced ones are emitted. Un-inline just the
+    # kernel the harness times; the others (such as the SoA conversion) stay out of the way.
+    for entry in ENTRY_POINTS:
+        pattern = rf"\b(?:static\s+)?inline\s+(?=[^;{{}}]*?\b{entry}\s*\()"
+        if re.search(pattern, code):
+            return re.sub(pattern, "", code), entry
+    raise Rejected(f"kernel header has none of the entry points {', '.join(ENTRY_POINTS)}")
+
+
+# ---- helpers -----------------------------------------------------------------
+
+def _selectable_profile(profile_id: str) -> dict:
+    try:
+        profile = get_profile(profile_id)
+    except (KeyError, ValueError) as exc:
+        raise Rejected(f"unknown profile {profile_id!r}") from exc
+    if profile["family"] == "llvm_reference":
+        raise Rejected(f"{profile['id']} is a reference baseline, not a selectable processor")
+    return profile
+
+
+def _check_request(profile_id, working_set_bytes, mode, work):
+    _selectable_profile(profile_id)
+    if mode not in ("peak", "sustained"):
+        raise Rejected("mode must be 'peak' or 'sustained'")
+    low, high = WORKING_SET_RANGE
+    if working_set_bytes is not None and not low <= working_set_bytes <= high:
+        raise Rejected(f"working_set_bytes must be between {low} and {high}")
+    if work is not None and not all(0 < w <= 4096 for w in work):
+        raise Rejected("work_per_iter must be between 1 and 4096")
+
+
+def _guarded(action):
+    """Run a simulation, mapping refusals to 400 (bad request) or 422 (cannot be modelled)."""
+    if not _busy.acquire(timeout=30):
+        return _error(409, "the simulator is busy; try again")
+    try:
+        return action()
+    except Rejected as exc:
+        return _error(400, str(exc))
+    except CompileError as exc:
+        return _error(422, f"compile failed: {exc}")
+    except (TraceUnknown, sim.WorkUnknown, ValueError) as exc:
+        return _error(422, f"cannot model this kernel: {exc}")
+    finally:
+        _busy.release()
+
+
+# ---- endpoints -------------------------------------------------------------
+
+@router.get("/profiles")
+def profiles():
+    families = {}
+    for profile_id in list_profiles():
+        p = get_profile(profile_id)
+        reference = p["family"] == "llvm_reference"
+        label = "Reference" if reference else FAMILY_LABELS.get(p["family"], p["family"].replace("_", " ").title())
+        calibration = calibration_report.summary_for(p["id"])
+        factor = p["clock"].get("sustained_thermal_factor")
+        families.setdefault(label, []).append({
+            "id": p["id"], "vendor": p["vendor"], "core": p["core_name"], "isa": p["isa"]["arch"],
+            "peak_ghz": p["clock"]["peak_ghz"],
+            "sustained_ghz": round(p["clock"]["peak_ghz"] * factor, 3) if factor else None,
+            "reference": reference,
+            "calibration_status": "measured" if calibration else p["calibration_status"],
+            "calibration": calibration,
+        })
+    ordered = sorted(families, key=lambda name: (name == "Reference", name != "Apple Silicon", name))
+    return {"families": [{"name": name, "profiles": families[name]} for name in ordered],
+            "coming_soon": [name for name in PLANNED if name not in families]}
+
+
+@router.post("/run")
+def run(req: RunReq):
+    def action():
+        work = None if req.work_per_iter is None else [req.work_per_iter]
+        _check_request(req.profile_id, req.working_set_bytes, req.mode, work)
+        source, entry = prepare(req.cpp_code)
+        view = sim.simulate_kernel(source, req.profile_id, work=req.work_per_iter,
+                                   working_set_bytes=req.working_set_bytes, clock_mode=req.mode)
+        return {**view, "entry": entry}
+
+    return _guarded(action)
+
+
+@router.post("/compare")
+def compare(req: CompareReq):
+    def action():
+        if req.work_per_iter is not None and len(req.work_per_iter) != 2:
+            raise Rejected("work_per_iter must be [original, optimized]")
+        _check_request(req.profile_id, req.working_set_bytes, req.mode, req.work_per_iter)
+        original, original_entry = prepare(req.original_cpp)
+        optimized, optimized_entry = prepare(req.optimized_cpp)
+        result = sim.compare(original, optimized, req.profile_id, working_set_bytes=req.working_set_bytes,
+                             clock_mode=req.mode,
+                             work_per_iter=tuple(req.work_per_iter) if req.work_per_iter else None)
+        card = result["verification_card"]
+        return {
+            "profile": result["profile"], "mode": req.mode,
+            "speedup_range": card["predicted_speedup_range"],
+            "speedup_band_pct": card["speedup_band_pct"],
+            "speedup_band_source": card["speedup_band_source"],
+            "directional_confidence": card["directional_confidence"],
+            "direction": "faster" if result["speedup"] > 1 else "slower" if result["speedup"] < 1 else "same",
+            "bottleneck_before": card["bottleneck_before"],
+            "bottleneck_after": card["bottleneck_after"],
+            "cyclone_baseline_comparison": card["cyclone_comparison"],
+            "calibration_summary": card["calibration"],
+            "calibration_note": card["calibration_note"],
+            "functional_status": card["functional_status"],
+            "memory_warnings": card["memory_warnings"],
+            "roofline": card["roofline"],
+            "entry": {"original": original_entry, "optimized": optimized_entry},
+            "pipelines": result["pipelines"],
+            "warnings": result["warnings"],
+        }
+
+    return _guarded(action)
