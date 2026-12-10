@@ -11,7 +11,8 @@
     "frontend.fetch_width counts instructions on the legacy decode path; bytes are in x86_ext.",
     "Port `kind` is single-valued, so shared int/vector ports are fp_simd; select ports by capability.",
     "Clocks, DRAM, TLBs and L3 size describe a typical desktop part.",
-    "Client Skylake: no AVX-512. The SKX table is extracted for server-part reference only."
+    "Client Skylake: no AVX-512. The SKX table is extracted for server-part reference only.",
+    "x86_ext.pipes and uop_cache.window_bytes drive the engines; they are estimates from published block diagrams and uops.info throughputs, not measurements."
   ],
   "isa": {
     "arch": "x86_64",
@@ -480,7 +481,8 @@
       "read_ports": null,
       "line_uops": 6,
       "ways_per_32b": 3,
-      "max_branches_per_line": 2
+      "max_branches_per_line": 2,
+      "window_bytes": 32
     },
     "idq_entries": 64,
     "loop_buffer": {
@@ -528,6 +530,10 @@
     "uops_table": {
       "arch": "SKL",
       "path": "data/uops/SKL.json.gz"
+    },
+    "pipes": {
+      "selection": "uica_skl",
+      "fp_datapath_bits": 256
     }
   }
 }

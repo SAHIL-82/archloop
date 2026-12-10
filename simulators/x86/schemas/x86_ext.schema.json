@@ -12,6 +12,19 @@
     "l3_policy", "indexed_addressing", "uops_table"
   ],
   "properties": {
+    "latency_note": { "type": "string" },
+    "pipes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["selection", "fp_datapath_bits"],
+      "properties": {
+        "selection": { "enum": ["uica_skl", "uica_wide", "least_loaded"] },
+        "fp_datapath_bits": { "$ref": "#/$defs/posint" },
+        "store_addr_ports": { "$ref": "#/$defs/posint" },
+        "vec_load": { "$ref": "#/$defs/path" },
+        "vec_store": { "$ref": "#/$defs/path" }
+      }
+    },
     "l1i_fetch_bytes_per_cycle": { "$ref": "#/$defs/posint" },
     "predecode_width": { "$ref": "#/$defs/optint" },
     "decoders": {
@@ -38,7 +51,8 @@
         "read_ports": { "$ref": "#/$defs/optint" },
         "line_uops": { "$ref": "#/$defs/posint" },
         "ways_per_32b": { "$ref": "#/$defs/posint" },
-        "max_branches_per_line": { "$ref": "#/$defs/posint" }
+        "max_branches_per_line": { "$ref": "#/$defs/posint" },
+        "window_bytes": { "$ref": "#/$defs/posint" }
       }
     },
     "idq_entries": { "$ref": "#/$defs/optint" },
@@ -130,6 +144,12 @@
     }
   },
   "$defs": {
+    "path": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ports", "bits"],
+      "properties": { "ports": { "$ref": "#/$defs/posint" }, "bits": { "$ref": "#/$defs/posint" } }
+    },
     "posint": { "type": "integer", "minimum": 1 },
     "optint": { "type": ["integer", "null"], "minimum": 0 },
     "range": { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 2, "maxItems": 2 }

@@ -114,7 +114,7 @@ def test_calls_and_other_cores_are_refused():
     with pytest.raises(uops_db.UnmodeledInstruction):
         analyze(hand("call f\nadd rax, 1\ncmp rax, rdx\njb .LBB0_1"))
     with pytest.raises(uops_db.UnmodeledInstruction):
-        facile_engine.analyze(hand("add rax, 1\njb .LBB0_1"), profile_loader.get_profile("amd_zen5"))
+        facile_engine.analyze(hand("add rax, 1\njb .LBB0_1"), {"id": "apple_m4"})
 
 
 # ---- indexed unlamination ---------------------------------------------------

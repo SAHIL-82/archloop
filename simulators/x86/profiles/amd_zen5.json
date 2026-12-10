@@ -12,7 +12,8 @@
     "Port `kind` is single-valued, so shared int/vector ports are fp_simd; select ports by capability.",
     "Clocks, DRAM, TLBs and L3 size describe a typical desktop part.",
     "fp4/fp5 are the FP store and transfer pipes; fp0-fp3 are the four 512-bit compute pipes.",
-    "Load queue 64 is approximate; store queue is reported as 96-104 and the lower figure is used."
+    "Load queue 64 is approximate; store queue is reported as 96-104 and the lower figure is used.",
+    "x86_ext.pipes and uop_cache.window_bytes drive the engines; they are estimates from published block diagrams and uops.info throughputs, not measurements."
   ],
   "isa": {
     "arch": "x86_64",
@@ -552,14 +553,15 @@
       "entries": 6000,
       "entries_max": 6250,
       "width": 12,
-      "read_ports": 2
+      "read_ports": 2,
+      "window_bytes": 64
     },
-    "idq_entries": null,
+    "idq_entries": 144,
     "loop_buffer": {
       "enabled": null
     },
     "alloc_width": 8,
-    "retire_width": null,
+    "retire_width": 8,
     "scheduler": {
       "model": "split",
       "int_entries": 144,
@@ -602,6 +604,20 @@
     "uops_table": {
       "arch": "ZEN5",
       "path": "data/uops/ZEN5.json.gz"
-    }
+    },
+    "pipes": {
+      "selection": "least_loaded",
+      "fp_datapath_bits": 512,
+      "store_addr_ports": 2,
+      "vec_load": {
+        "ports": 2,
+        "bits": 512
+      },
+      "vec_store": {
+        "ports": 2,
+        "bits": 256
+      }
+    },
+    "latency_note": "Zen 5 latencies are uops.info measurements (e.g. 3c VFMADD231PD zmm, 1c VPSHUFB zmm); AMD's documented simple-SIMD latencies differ from these measurements for some forms."
   }
 }

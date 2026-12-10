@@ -7,6 +7,7 @@ macro-fused pair), each with its fused-domain slot count and port-bound micro-op
 import gzip
 import itertools
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -15,6 +16,35 @@ from pathlib import Path
 from simulators.engine.model import UnmodeledInstruction
 
 X86_DIR = Path(__file__).resolve().parent
+
+
+class FusedOffISA(UnmodeledInstruction):
+    """The instruction set exists in the table but is disabled on the modelled part."""
+
+
+def is_amd(profile: dict) -> bool:
+    return profile["x86_ext"]["uop_cache"]["name"] == "op_cache"
+
+
+class Pipes:
+    """Port roles of one profile, as port indices."""
+
+    def __init__(self, profile: dict):
+        self.index = {p["id"]: p["index"] for p in profile["ports"]}
+
+        def having(capability):
+            return tuple(sorted(p["index"] for p in profile["ports"] if capability in p["capabilities"]))
+
+        self.load = having("load")
+        self.store_addr = having("store_addr")
+        self.store_data = having("store_data") or having("fp_store")
+        self.config = profile["x86_ext"]["pipes"]
+
+    def ids(self, indices) -> str:
+        """uops.info spelling of an Intel port set: (2, 3, 11) -> p23A."""
+        letters = {"p10": "B", "p11": "A"}
+        names = {number: name for name, number in self.index.items()}
+        return "p" + "".join(letters.get(names[i], names[i][1:]) for i in indices)
 
 # ---- registers ---------------------------------------------------------------
 
@@ -168,12 +198,15 @@ def fallback_record(instruction, profile: dict) -> dict:
         raise UnmodeledInstruction(f"no timing for: {instruction.raw_line.strip()}")
     pure_access = name in ("load", "store")
     groups = []
-    if instruction.is_load:
-        groups.append("1*p23")
-    if timing["ports"] and not pure_access:
-        groups.append(f"{timing['uops']}*{_port_text(timing['ports'])}")
-    if instruction.is_store:
-        groups += ["1*p237", "1*p4"]
+    amd = is_amd(profile)
+    if not amd:  # AMD micro-ops are synthesized from the port roles instead
+        pipes = Pipes(profile)
+        if instruction.is_load:
+            groups.append(f"1*{pipes.ids(pipes.load)}")
+        if timing["ports"] and not pure_access:
+            groups.append(f"{timing['uops']}*{_port_text(timing['ports'])}")
+        if instruction.is_store:
+            groups += [f"1*{pipes.ids(pipes.store_addr)}", f"1*{pipes.ids(pipes.store_data)}"]
 
     info = []
     for number, operand in enumerate(instruction.operands, 1):
@@ -191,7 +224,8 @@ def fallback_record(instruction, profile: dict) -> dict:
                for a in info if a["r"] and a["type"] in ("reg", "flags")
                for b in info if b["w"] and b["type"] in ("reg", "flags")]
     slots = max(1, timing["uops"])
-    return {"string": f"fallback:{name}", "uops": len(groups), "uops_retire_slots": slots, "uops_mite": slots,
+    return {"string": f"fallback:{name}", "uops": slots if amd else len(groups),
+            "uops_retire_slots": None if amd else slots, "uops_mite": slots,
             "uops_ms": 0, "ports": "+".join(groups) or None, "complex_decoder": None, "div_cycles": None,
             "indexed": None, "same_reg": None, "latency": latency, "operand_info": info, "macro_fusible": [],
             "lat_min": timing["latency"]}
@@ -320,6 +354,7 @@ class Unit:
     needs_complex: bool = False
     uops_ms: int = 0
     div_cycles: int = 0
+    assumed_double: bool = False  # AMD indexed form with no table measurement
 
     @property
     def text(self) -> str:
@@ -335,54 +370,167 @@ def _measurement(instruction) -> dict:
     return record
 
 
-def _micro_ops(instruction, ports_text, port_index) -> list:
+_KIND_ORDER = ("load", "compute", "store_addr", "store_data")
+
+
+def _port_group(instruction, group: str, pipes: Pipes) -> tuple:
+    """`p0156B` or `FP01` -> sorted port indices."""
     letters = {"A": "p11", "B": "p10"}
-    uops, loaded = [], False
+    if group.startswith("FP"):
+        names = [f"fp{c}" for c in group[2:]]
+    else:
+        names = [letters.get(c, f"p{c}") for c in group[1:]]
+    try:
+        return tuple(sorted(pipes.index[n] for n in names))
+    except KeyError as exc:
+        raise UnmodeledInstruction(f"unknown port in {group!r}: {instruction.text}") from exc
+
+
+def _terms(instruction, ports_text, pipes):
     for term in (ports_text or "").split("+"):
-        if not term:
-            continue
-        count, _, group = term.partition("*")
-        try:
-            ports = tuple(sorted(port_index[letters.get(c, f"p{c}")] for c in group[1:]))
-        except KeyError as exc:
-            raise UnmodeledInstruction(f"unknown port in {group!r}: {instruction.text}") from exc
-        names = {f"p{c}" for c in group[1:]}
-        for _ in range(int(count)):
-            if names <= {"p2", "p3", "p7", "pA"}:
-                if instruction.is_load and not loaded and "p7" not in names:
-                    kind, loaded = "load", True
-                else:
-                    kind = "store_addr" if instruction.is_store else "load"
-            elif names <= {"p4", "p9"} and instruction.is_store:
-                kind = "store_data"
+        if term:
+            count, _, group = term.partition("*")
+            for _ in range(int(count)):
+                yield _port_group(instruction, group, pipes)
+
+
+def _micro_ops(instruction, ports_text, pipes: Pipes) -> list:
+    """Intel: the table names every port."""
+    uops, loaded = [], False
+    memory = set(pipes.load) | set(pipes.store_addr)
+    for ports in _terms(instruction, ports_text, pipes):
+        if set(ports) <= memory:
+            if instruction.is_load and not loaded and set(ports) <= set(pipes.load):
+                kind, loaded = "load", True
             else:
-                kind = "compute"
-            uops.append(MicroOp(kind, ports))
+                kind = "store_addr" if instruction.is_store else "load"
+        elif set(ports) <= set(pipes.store_data) and instruction.is_store:
+            kind = "store_data"
+        else:
+            kind = "compute"
+        uops.append(MicroOp(kind, ports))
     # Loads first: the compute uop of a load-op waits for its data.
-    return sorted(uops, key=lambda u: ("load", "compute", "store_addr", "store_data").index(u.kind))
+    return sorted(uops, key=lambda u: _KIND_ORDER.index(u.kind))
 
 
-def _unit(index, instruction, profile, port_index) -> Unit:
+def _vector_width(instruction) -> int:
+    return max((o.width for o in instruction.operands if o.kind in VECTOR_KINDS), default=0)
+
+
+def _amd_micro_ops(instruction, record, profile, pipes: Pipes) -> list:
+    """AMD: the table names only the FP pipes, so loads, AGU and integer work are synthesized."""
+    config = pipes.config
+    width = _vector_width(instruction)
+    access = (instruction.mem.width or width) if instruction.mem else 0
+    pumps = max(1, math.ceil(width / config["fp_datapath_bits"]))
+    uops = []
+    if instruction.is_load:
+        if width:
+            path = config["vec_load"]
+            uops.append(MicroOp("load", pipes.load[:path["ports"]], max(1, math.ceil(access / path["bits"]))))
+        else:
+            uops.append(MicroOp("load", pipes.load))
+    if record["ports"]:
+        for ports in _terms(instruction, record["ports"], pipes):
+            if not (instruction.is_store and set(ports) <= set(pipes.store_data)):
+                uops.append(MicroOp("compute", ports, pumps))
+    else:
+        name = instruction_class(instruction)
+        timing = profile["instruction_classes"].get(name)
+        if timing is None:
+            raise UnmodeledInstruction(f"no pipe class for: {instruction.text}")
+        if name not in ("load", "store", "nop") and instruction.mnemonic != "nop":
+            if instruction.mnemonic in _SHIFTS:
+                timing = profile["instruction_classes"]["branch"]
+            ports = tuple(sorted(pipes.index[p] for p in timing["ports"]))
+            uops += [MicroOp("compute", ports, pumps) for _ in range(record["uops"] or 1)]
+    if instruction.is_store:
+        uops.append(MicroOp("store_addr", pipes.store_addr[-config["store_addr_ports"]:]))  # leaves AGU0 to loads
+        if width:
+            path = config["vec_store"]
+            uops.append(MicroOp("store_data", pipes.store_data[:path["ports"]],
+                                max(1, math.ceil(access / path["bits"]))))
+    return sorted(uops, key=lambda u: _KIND_ORDER.index(u.kind))
+
+
+_AMD_ZEROING = re.compile(r"^(xor|sub|v?xorp[sd]|v?pxor[dq]?)$")
+_DIVIDES = re.compile(r"^v?(i?div|sqrt)")
+_SHIFTS = ("shl", "shr", "sar", "rol", "ror")  # measured at the branch pipes' throughput on Zen
+
+
+def _register_move(instruction) -> bool:
+    return bool(_MOVES.match(instruction.mnemonic) and not instruction.mem and len(instruction.operands) == 2
+                and all(o.reg and o.kind not in ("R8", "R16") for o in instruction.operands))
+
+
+def _elimination(instruction, measured, uops, amd: bool):
+    """How the renamer removes this instruction, or None if it has to execute."""
+    mnemonic, mem = instruction.mnemonic, instruction.mem
+    if mnemonic == "nop":
+        return "nop"
+    if instruction.is_branch or instruction.is_load or instruction.is_store:
+        return None
+    if amd:
+        if instruction.zero_idiom and _AMD_ZEROING.match(mnemonic):
+            return "zero_idiom"
+        if _register_move(instruction):
+            return "move_elim"
+        base_only = mnemonic == "lea" and mem.base and mem.base != "rip" and not (mem.index or mem.disp or mem.symbol)
+        return "lea_elim" if base_only else None
+    # Intel: the table says when nothing reaches a port.
+    if uops:
+        return None
+    if instruction.zero_idiom:
+        return "zero_idiom"
+    if _register_move(instruction):
+        return "move_elim"
+    if measured.get("uops") == 0:
+        if mnemonic == "lea":
+            return "lea_elim"
+        if mnemonic in ("add", "sub", "inc", "dec"):
+            return "imm_elim"
+    return None
+
+
+def _unit(index, instruction, profile, pipes: Pipes) -> Unit:
     record, measured = instruction.record, _measurement(instruction)
-    base = record["uops_retire_slots"] or record["uops"] or 1
-    slots = measured.get("uops_retire_slots") or base
-    unit = Unit(index=index, instructions=[instruction], slots=slots, decoded_uops=base,
+    amd = is_amd(profile)
+    assumed_double = False
+    if amd:
+        base = record["uops"] or 1
+        slots = base
+        mem = instruction.mem
+        two_registers = mem is not None and mem.index and mem.base and mem.base != "rip"
+        if (profile["x86_ext"]["indexed_addressing"]["effect"] == "fastpath_double" and two_registers
+                and (instruction.is_load or instruction.is_store)):
+            table_ops = (record["indexed"] or {}).get("uops")
+            assumed_double = table_ops is None and base == 1
+            slots = max(base, table_ops or (2 if base == 1 else base))
+        decoded = slots
+        uops_ms = base if base > 2 else 0
+        divides = _DIVIDES.match(instruction.mnemonic)
+        div_cycles = round(record.get("tp_unrolled") or 0) if divides else 0
+    else:
+        decoded = record["uops_retire_slots"] or record["uops"] or 1
+        slots = measured.get("uops_retire_slots") or decoded
+        base = decoded
+        uops_ms = measured.get("uops_ms") or 0
+        div_cycles = measured.get("div_cycles") or 0
+    unit = Unit(index=index, instructions=[instruction], slots=slots, decoded_uops=decoded,
                 unlaminated=slots > base, is_branch=instruction.is_branch,
                 vector=any(o.kind in VECTOR_KINDS for o in instruction.operands),
-                uops_ms=measured.get("uops_ms") or 0, div_cycles=measured.get("div_cycles") or 0,
+                uops_ms=uops_ms, div_cycles=div_cycles, assumed_double=assumed_double,
                 data_reads=list(instruction.data_reads), addr_regs=list(instruction.addr_regs),
                 writes=list(instruction.writes))
-    unit.needs_complex = bool(record.get("complex_decoder")) or (measured.get("uops_mite") or base) > 1
-    unit.uops = _micro_ops(instruction, measured["ports"], port_index)
-
-    register_move = (_MOVES.match(instruction.mnemonic) and not instruction.mem and not unit.uops
-                     and len(instruction.operands) == 2 and all(o.reg for o in instruction.operands))
-    if instruction.zero_idiom and not unit.uops:
-        unit.eliminated = "zero_idiom"
-    elif register_move:
-        unit.eliminated = "move_elim"
-    elif instruction.mnemonic == "nop":
-        unit.eliminated, unit.data_reads, unit.addr_regs = "nop", [], []
+    unit.needs_complex = not amd and (bool(record.get("complex_decoder"))
+                                      or (measured.get("uops_mite") or decoded) > 1)
+    unit.uops = (_amd_micro_ops(instruction, record, profile, pipes) if amd
+                 else _micro_ops(instruction, measured["ports"], pipes))
+    unit.eliminated = _elimination(instruction, measured, unit.uops, amd)
+    if unit.eliminated:
+        unit.uops = []
+    if unit.eliminated == "nop":
+        unit.data_reads, unit.addr_regs = [], []
 
     computes = any(u.kind == "compute" for u in unit.uops)
     if instruction.is_load:
@@ -405,9 +553,15 @@ def _unit(index, instruction, profile, port_index) -> Unit:
     return unit
 
 
-def _fuses(setter, branch) -> bool:
+def _fuses(setter, branch, profile) -> bool:
+    if not branch.is_branch or branch.mnemonic == "jmp":
+        return False
+    if is_amd(profile):  # uops.info lists no AMD fusion pairs; the profile does
+        firsts = {name for rule in profile["frontend"]["macro_fusion_rules"] for name in rule["first"]}
+        immediate = setter.mem and any(o.kind == "IMM" for o in setter.operands)
+        return setter.mnemonic in firsts and not setter.is_store and not immediate
     name = table_mnemonic(branch.mnemonic)
-    return branch.is_branch and any(f.partition(" ")[0] == name for f in setter.record["macro_fusible"])
+    return any(f.partition(" ")[0] == name for f in setter.record["macro_fusible"])
 
 
 def _fuse(first: Unit, second: Unit) -> Unit:
@@ -417,19 +571,35 @@ def _fuse(first: Unit, second: Unit) -> Unit:
     first.instructions = first.instructions + second.instructions
     first.uops = loads + [MicroOp("compute", jump.ports)]
     first.is_branch = True
+    if first.eliminated:  # fused, so it has to execute after all
+        first.eliminated = None
+        first.latency = {target: 1 for target in first.writes}
+        first.edges = [(source, target, 1) for source in first.data_reads for target in first.writes]
     return first
 
 
+def _needs_avx512(instruction) -> bool:
+    for operand in instruction.operands:
+        if operand.kind in ("ZMM", "K") or operand.width == 512 or "{" in operand.text:
+            return True
+        if operand.kind in ("XMM", "YMM") and int(operand.reg[3:]) >= 16:
+            return True
+    return False
+
+
 def build_units(instructions, profile: dict) -> list:
-    port_index = {p["id"]: p["index"] for p in profile["ports"]}
+    pipes = Pipes(profile)
+    fused_off = profile["x86_ext"]["fma"]["zmm_mode"] == "fused_off"
     units = []
     for instruction in instructions:
         if instruction.mnemonic in ("call", "ret", "syscall"):
             raise UnmodeledInstruction(f"cannot model: {instruction.text}")
-        unit = _unit(len(units), instruction, profile, port_index)
+        if fused_off and _needs_avx512(instruction):
+            raise FusedOffISA(f"AVX-512 is fused off on {profile['id']} (consumer Raptor Lake): {instruction.text}")
+        unit = _unit(len(units), instruction, profile, pipes)
         previous = units[-1] if units else None
         if (previous and len(previous.instructions) == 1 and unit.uops
-                and _fuses(previous.instructions[0], instruction)):
+                and _fuses(previous.instructions[0], instruction, profile)):
             _fuse(previous, unit)
         else:
             units.append(unit)

@@ -12,7 +12,8 @@
     "Port `kind` is single-valued, so shared int/vector ports are fp_simd; select ports by capability.",
     "Clocks, DRAM, TLBs and L3 size describe a typical desktop part.",
     "fp4/fp5 are the FP store and transfer pipes; fp0-fp3 are the four 256-bit compute pipes.",
-    "L1D integer load-to-use is 4 cycles with simple addressing and 5 with indexed addressing (uops.info)."
+    "L1D integer load-to-use is 4 cycles with simple addressing and 5 with indexed addressing (uops.info).",
+    "x86_ext.pipes and uop_cache.window_bytes drive the engines; they are estimates from published block diagrams and uops.info throughputs, not measurements."
   ],
   "isa": {
     "arch": "x86_64",
@@ -510,14 +511,15 @@
       "name": "op_cache",
       "entries": 6750,
       "width": 9,
-      "read_ports": null
+      "read_ports": null,
+      "window_bytes": 64
     },
-    "idq_entries": null,
+    "idq_entries": 144,
     "loop_buffer": {
       "enabled": null
     },
     "alloc_width": 6,
-    "retire_width": null,
+    "retire_width": 8,
     "scheduler": {
       "model": "split",
       "int_entries": 96,
@@ -558,6 +560,19 @@
     "uops_table": {
       "arch": "ZEN4",
       "path": "data/uops/ZEN4.json.gz"
+    },
+    "pipes": {
+      "selection": "least_loaded",
+      "fp_datapath_bits": 256,
+      "store_addr_ports": 2,
+      "vec_load": {
+        "ports": 2,
+        "bits": 256
+      },
+      "vec_store": {
+        "ports": 1,
+        "bits": 256
+      }
     }
   }
 }

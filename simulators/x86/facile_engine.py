@@ -1,10 +1,12 @@
-"""Facile-style analytical throughput of one block on Skylake: independent lower bounds, take the max.
+"""Facile-style analytical throughput of one x86-64 block: independent lower bounds, take the max.
 
-    loop (DSB delivery):   T_PL = max(DSB, Issue, Ports, Precedence)
-    unrolled (legacy):     T_PU = max(Predec, Dec, Issue, Ports, Precedence)
+    Intel loop (DSB):       T_PL = max(DSB, Issue, Ports, Precedence)
+    Intel unrolled:         T_PU = max(Predec, Dec, Issue, Ports, Precedence)
+    AMD loop (op cache):    T_PL = max(OpCache, Issue, Ports, Precedence)
+    AMD unrolled:           T_PU = max(Dec, Issue, Ports, Precedence)
 
 Ties are broken in the order listed. Returns the M-series `AnalyticalResult` plus x86 fields.
-The Skylake loop stream detector is off (SKL150), so loops come from the DSB.
+Loops are assumed to run from the uop cache: no loop stream detector or loop buffer is modelled.
 """
 import math
 from dataclasses import dataclass, field
@@ -13,18 +15,19 @@ from fractions import Fraction
 from simulators.engine import analytical
 from simulators.x86 import uops_db
 
-SUPPORTED = ("intel_skylake",)
+SUPPORTED = ("intel_skylake", "intel_raptor_cove", "amd_zen4", "amd_zen5")
 
 UNMODELED = [
     "Memory dependencies and store forwarding",
     "Cache and TLB misses: every access hits L1",
     "Branch mispredicts",
     "Load and store queue capacity",
-    "The Skylake JCC-erratum microcode (jumps touching a 32-byte boundary leave the DSB)",
 ]
+_JCC_ERRATUM = "The Skylake JCC-erratum microcode (jumps touching a 32-byte boundary leave the DSB)"
+_AMD_PORTS = "AMD integer, AGU and store pipe bindings are estimates: uops.info measures only the FP pipes"
 
 # Facile's component names and the labels ArchLoop already shows.
-_LABELS = {"Predec": "predecode", "Dec": "decode", "DSB": "dsb", "Issue": "dispatch",
+_LABELS = {"Predec": "predecode", "Dec": "decode", "DSB": "dsb", "OpCache": "op_cache", "Issue": "dispatch",
            "Precedence": "dependency_chain"}
 
 
@@ -38,7 +41,7 @@ class X86AnalyticalResult(analytical.AnalyticalResult):
     bounds_unrolled: dict = field(default_factory=dict)
 
 
-def require_skylake(profile: dict) -> None:
+def require_x86(profile: dict) -> None:
     if profile["id"] not in SUPPORTED:
         raise uops_db.UnmodeledInstruction(f"the x86 engine models {', '.join(SUPPORTED)} only, not {profile['id']}")
 
@@ -57,19 +60,19 @@ def opcode_offset(encoding: bytes) -> int:
     return position + _VECTOR_PREFIXES.get(encoding[position], 0)
 
 
-def predecode_bound(instructions, width: int = 5) -> float:
-    """16-byte fetch blocks, `width` predecode slots a cycle, +3 cycles per LCP.
+def predecode_bound(instructions, width: int = 5, block: int = 16) -> float:
+    """`block`-byte fetch blocks, `width` predecode slots a cycle, +3 cycles per LCP.
 
     An instruction takes a slot in the block holding its last byte. As in Facile, one whose
     opcode starts in an earlier block takes a second slot there.
     """
     length = sum(i.length for i in instructions)
-    copies = math.lcm(length, 16) // length
+    copies = math.lcm(length, block) // length
     slots, penalty, offset = {}, 0, 0
     for _ in range(copies):
         for instruction in instructions:
-            opcode = (offset + opcode_offset(instruction.encoding)) // 16
-            last = (offset + instruction.length - 1) // 16
+            opcode = (offset + opcode_offset(instruction.encoding)) // block
+            last = (offset + instruction.length - 1) // block
             slots[last] = slots.get(last, 0) + 1
             if opcode != last:
                 slots[opcode] = slots.get(opcode, 0) + 1
@@ -112,25 +115,36 @@ def decode_bound(units, simple: int = 4, loop: bool = False) -> float:
     return (cycles - before_cycles) / (iterations - before_iterations)
 
 
-def dsb_windows(units) -> dict:
-    """32-byte window -> (fused uops, branches), by each unit's first instruction."""
+def dsb_windows(units, window_bytes: int = 32) -> dict:
+    """Code window -> (fused uops, branches), by each unit's first instruction."""
     windows = {}
     for unit in units:
-        key = unit.instructions[0].offset // 32
+        key = unit.instructions[0].offset // window_bytes
         uops, branches = windows.get(key, (0, 0))
         windows[key] = (uops + unit.decoded_uops, branches + unit.is_branch)
     return windows
 
 
 def dsb_bound(units, profile):
-    """(cycles per iteration from the DSB, whether the block fits it at all)."""
+    """(cycles per iteration from the uop cache, whether the block fits it at all)."""
     cache = profile["x86_ext"]["uop_cache"]
-    width, line = cache["width"], cache["line_uops"]
-    windows = dsb_windows(units).values()
-    fits = sum(u for u, _ in windows) <= cache["entries"] and all(
-        max(math.ceil(uops / line), math.ceil(branches / cache["max_branches_per_line"])) <= cache["ways_per_32b"]
-        for uops, branches in windows)
-    return float(sum(math.ceil(uops / width) for uops, _ in windows)), fits
+    width, ports = cache["width"], cache["read_ports"] or 1
+    windows = dsb_windows(units, cache["window_bytes"]).values()
+    fits = sum(u for u, _ in windows) <= cache["entries"]
+    if "line_uops" in cache:  # line geometry is only known for Skylake
+        fits = fits and all(
+            max(math.ceil(uops / cache["line_uops"]), math.ceil(branches / cache["max_branches_per_line"]))
+            <= cache["ways_per_32b"] for uops, branches in windows)
+    cycles = sum(math.ceil(uops / (width // ports)) for uops, _ in windows) / ports
+    return float(cycles), fits
+
+
+def amd_decode_bound(instructions, units, profile) -> float:
+    """Fetch bytes and decoder count per cycle; microcoded instructions stall for their extra ops."""
+    fetch = sum(i.length for i in instructions) / profile["x86_ext"]["l1i_fetch_bytes_per_cycle"]
+    decode = len(instructions) / profile["frontend"]["decode_width"]
+    microcode = sum(math.ceil(u.uops_ms / 4) for u in units)
+    return max(fetch, decode + microcode)
 
 
 # ---- precedence --------------------------------------------------------------
@@ -223,6 +237,8 @@ def precedence_bound(units):
 
 def _port_label(subset, units, profile) -> str:
     inside = [(unit, uop) for unit in units for uop in unit.uops if set(uop.ports) <= subset]
+    if all(uop.is_store for _, uop in inside):
+        return "store_ports"
     if all(profile["ports"][p]["kind"] == "lsu" for p in subset):
         stores = sum(uop.is_store for _, uop in inside)
         return "store_ports" if stores > len(inside) - stores else "load_ports"
@@ -243,34 +259,42 @@ def _binding(candidates):
 
 def analyze(loop, profile: dict) -> X86AnalyticalResult:
     """`loop` is an asm_parser.Loop (is_loop False for straight-line code)."""
-    require_skylake(profile)
+    require_x86(profile)
     instructions = loop.instructions
     units = uops_db.build_units(instructions, profile)
     ext = profile["x86_ext"]
+    amd = uops_db.is_amd(profile)
     uops = [uop for unit in units for uop in unit.uops]
 
-    predecode = predecode_bound(instructions, ext["predecode_width"])
-    simple = ext["decoders"]["simple"]
-    decode = decode_bound(units, simple, loop=False)
     issue = sum(u.slots for u in units) / profile["frontend"]["dispatch_width"]
     ports, subset = analytical.port_subset_bound(uops)
     divider = float(sum(u.div_cycles for u in units))
     ratio, chain = precedence_bound(units)
     precedence = float(ratio)
     dsb, fits = dsb_bound(units, profile)
+    cache_name = "OpCache" if amd else "DSB"
+
+    predecode, simple = None, ext["decoders"]["simple"]
+    if amd:
+        decode = amd_decode_bound(instructions, units, profile)
+    else:
+        predecode = predecode_bound(instructions, ext["predecode_width"], ext["l1i_fetch_bytes_per_cycle"])
+        decode = decode_bound(units, simple, loop=False)
 
     shared = [("Issue", issue), ("Ports", max(ports, divider)), ("Precedence", precedence)]
-    unrolled = [("Predec", predecode), ("Dec", decode)] + shared
-    looped = [("DSB", dsb)] + shared
+    front = [("Dec", decode)] if amd else [("Predec", predecode), ("Dec", decode)]
+    unrolled = front + shared
+    looped = [(cache_name, dsb)] + shared
     t_unrolled, name_unrolled = _binding(unrolled)
     t_loop, name_loop = _binding(looped) if loop.is_loop else (None, None)
 
     use_dsb = loop.is_loop and fits
     if loop.is_loop and not fits:
-        # Too dense for the DSB: the legacy decoders feed the loop, restarting at the taken branch.
-        decode = decode_bound(units, simple, loop=True)
-        unrolled = [("Predec", predecode), ("Dec", decode)] + shared
-        t_unrolled, name_unrolled = _binding(unrolled)
+        # Too dense for the uop cache: the legacy decoders feed the loop, restarting at the taken branch.
+        if not amd:
+            decode = decode_bound(units, simple, loop=True)
+            unrolled = [("Predec", predecode), ("Dec", decode)] + shared
+            t_unrolled, name_unrolled = _binding(unrolled)
         t_loop, name_loop = t_unrolled, name_unrolled
     cycles, component = (t_loop, name_loop) if use_dsb else (t_unrolled, name_unrolled)
 
@@ -280,11 +304,20 @@ def analyze(loop, profile: dict) -> X86AnalyticalResult:
         binding = _LABELS[component]
 
     unmodeled = list(UNMODELED)
+    if profile["id"] == "intel_skylake":
+        unmodeled.append(_JCC_ERRATUM)
+    if amd:
+        unmodeled.append(_AMD_PORTS)
+    if "latency_note" in ext:
+        unmodeled.append(ext["latency_note"])
+    doubled = sorted({u.text for u in units if u.assumed_double})
+    if doubled:
+        unmodeled.append("Indexed form assumed to take 2 macro-ops (no uops.info measurement): " + "; ".join(doubled))
     fallbacks = sorted({i.text for i in instructions if i.fallback})
     if fallbacks:
         unmodeled.append("No uops.info entry, profile class timing used: " + "; ".join(fallbacks))
     if loop.is_loop and not fits:
-        unmodeled.append("Loop does not fit the DSB; legacy decode throughput is used")
+        unmodeled.append("Loop does not fit the uop cache; legacy decode throughput is used")
     if len(getattr(loop, "blocks", [])) > 1:
         unmodeled.append("Internal branches: every path is counted")
 
@@ -297,7 +330,8 @@ def analyze(loop, profile: dict) -> X86AnalyticalResult:
         dispatch_uops=sum(u.slots for u in units),
         port_slots=len(uops),
         binding_bottleneck=binding,
-        bounds={"predecode": round(predecode, 4), "decode": round(decode, 4), "dsb": dsb,
+        bounds={**({} if amd else {"predecode": round(predecode, 4)}),
+                "decode": round(decode, 4), _LABELS[cache_name]: dsb,
                 "dispatch": round(issue, 4), "port_subset": round(ports, 4), "divider": divider,
                 "precedence": round(precedence, 4),
                 "load_ports": round(_memory_port_bound(uops, "load"), 4),

@@ -14,7 +14,8 @@
     "Timings are uops.info ADL-P (Golden Cove) as the Raptor Cove baseline.",
     "ADL-P tables include ZMM forms measured with AVX-512 enabled; consumer parts have it fused off.",
     "uops.info port letters are read as A = port 11 (load) and B = port 10 (ALU), inferred from their groupings.",
-    "L3 latency is the middle of the 40-64 cycle range (ring clock varies)."
+    "L3 latency is the middle of the 40-64 cycle range (ring clock varies).",
+    "x86_ext.pipes and uop_cache.window_bytes drive the engines; they are estimates from published block diagrams and uops.info throughputs, not measurements."
   ],
   "isa": {
     "arch": "x86_64",
@@ -514,7 +515,7 @@
   },
   "x86_ext": {
     "l1i_fetch_bytes_per_cycle": 32,
-    "predecode_width": null,
+    "predecode_width": 6,
     "decoders": {
       "clusters": 1,
       "per_cluster": 6,
@@ -526,7 +527,8 @@
       "name": "dsb",
       "entries": 4096,
       "width": 8,
-      "read_ports": null
+      "read_ports": null,
+      "window_bytes": 64
     },
     "idq_entries": 144,
     "loop_buffer": {
@@ -578,6 +580,10 @@
     "uops_table": {
       "arch": "ADL-P",
       "path": "data/uops/ADL-P.json.gz"
+    },
+    "pipes": {
+      "selection": "uica_wide",
+      "fp_datapath_bits": 256
     }
   }
 }
