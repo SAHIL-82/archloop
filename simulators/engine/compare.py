@@ -6,6 +6,7 @@ only to record their memory addresses; results are never checked, so
 """
 import re
 
+from ..calibration import report as calibration_report
 from ..frontend import aarch64_parser, compiler_driver
 from ..profiles.loader import get_profile
 from . import analytical, ooo_sim, trace_gen
@@ -130,7 +131,7 @@ def _native_point(source, driver, loop, steady, work, profile):
     return point, cycles
 
 
-def _note(profile, working_set, address_source):
+def _note(profile, working_set, address_source, calibration=None):
     head = f"Steady-state model of {profile['core_name']}"
     if address_source == "native":
         where = ("memory traffic from a sandboxed run on this host; time is the largest of the in-core and "
@@ -141,7 +142,38 @@ def _note(profile, working_set, address_source):
     else:
         where = "all data in L1"
     executed = "" if address_source == "native" else " Kernels were not executed."
-    return f"{head}, {where}, +/-{BAND:.0%} band. Not measured on hardware.{executed}"
+    if calibration:
+        measured = f"These kernels were not timed. {calibration_report.sentence(calibration)}"
+    else:
+        measured = "Not measured on hardware."
+    return f"{head}, {where}, +/-{BAND:.0%} band. {measured}{executed}"
+
+
+def _check_sources(working_set_bytes, address_source, driver):
+    if address_source not in ("symbolic", "native"):
+        raise ValueError("address_source must be 'symbolic' or 'native'")
+    if (address_source == "native") != (driver is not None):
+        raise ValueError("native tracing runs code: it needs both address_source='native' and a driver")
+    if address_source == "native" and working_set_bytes:
+        raise ValueError("with native tracing the driver sets the working set")
+
+
+def predict(source: str, profile_name: str, work: int = None, working_set_bytes: int = None,
+            address_source: str = "symbolic", driver: str = None, iterations: int = 16) -> dict:
+    """Predicted cycles per element of one kernel. Arguments as for `compare`."""
+    _check_sources(working_set_bytes, address_source, driver)
+    side = _evaluate(source, get_profile(profile_name), get_profile(BASELINE_PROFILE), work, iterations,
+                     working_set_bytes, address_source, driver)
+    # With native addresses the simulator only sees the in-core loop, so it has no figure to offer.
+    simulated = None if address_source == "native" else side["sim"].cycles_per_iter / side["elements_per_iter"]
+    return {
+        "cycles_per_element": side["cycles_per_element"],
+        "sim_cycles_per_element": simulated,
+        "cyclone_cycles_per_element": side["baseline_cycles_per_element"],
+        "binding": side["binding"],
+        "roofline": side["roofline"],
+        "elements_per_iter": side["elements_per_iter"],
+    }
 
 
 def confidence(speedup: float) -> str:
@@ -157,12 +189,7 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
     working_set_bytes: total array bytes; adds the memory hierarchy (symbolic addresses).
     address_source="native": run both kernels via `driver`, which defines `void archloop_run()`.
     """
-    if address_source not in ("symbolic", "native"):
-        raise ValueError("address_source must be 'symbolic' or 'native'")
-    if (address_source == "native") != (driver is not None):
-        raise ValueError("native tracing runs code: it needs both address_source='native' and a driver")
-    if address_source == "native" and working_set_bytes:
-        raise ValueError("with native tracing the driver sets the working set")
+    _check_sources(working_set_bytes, address_source, driver)
     memory_args = (working_set_bytes, address_source, driver)
     profile, baseline = get_profile(profile_name), get_profile(BASELINE_PROFILE)
     works = work_per_iter or (None, None)
@@ -178,13 +205,14 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
     def over(side):
         return round(100 * (side["baseline_cycles_per_element"] / side["cycles_per_element"] - 1), 1)
 
+    calibration = calibration_report.summary_for(profile["id"])
     card = {
         "functional_status": "not_run",
         "predicted_speedup_range": [round(speedup * (1 - BAND), 3), round(speedup * (1 + BAND), 3)],
         "directional_confidence": confidence(speedup),
         "bottleneck_before": before["binding"],
         "bottleneck_after": after["binding"],
-        "calibration_note": _note(profile, working_set_bytes, address_source),
+        "calibration_note": _note(profile, working_set_bytes, address_source, calibration),
         "work_per_iter": {"original": before["elements_per_iter"], "optimized": after["elements_per_iter"],
                           "source": [before["work_source"], after["work_source"]]},
         "cyclone_comparison": {
@@ -198,6 +226,7 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
                             "optimized_pct_diff": round(100 * after["model_disagreement"], 2)},
         "memory_warnings": sorted(set(before["memory_warnings"] + after["memory_warnings"])),
         "roofline": {"before": before["roofline"], "after": after["roofline"]} if before["roofline"] else None,
+        "calibration": calibration,
     }
 
     def summary(side):

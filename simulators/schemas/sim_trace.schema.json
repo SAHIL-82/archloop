@@ -124,6 +124,12 @@
         "calibration_note": {
           "type": "string"
         },
+        "calibration": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
         "work_per_iter": {
           "type": [
             "object",

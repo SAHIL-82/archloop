@@ -1,0 +1,343 @@
+{
+  "generated": "2026-12-10T13:02:33+00:00",
+  "profile": "apple_m3_everest",
+  "host": {
+    "brand": "Apple M3",
+    "cpufamily": "0xfa33415e",
+    "profile": "apple_m3_everest",
+    "notes": [],
+    "kpep_db": "as4"
+  },
+  "mode": "wallclock",
+  "fallback_reasons": [],
+  "skipped_events": [],
+  "peak_ghz": 4.056,
+  "metrics": {
+    "kernels": 15,
+    "mape_l1_compute_pct": 27.807820886631223,
+    "mape_all_pct": 26.238760722272144,
+    "sim_mape_l1_compute_pct": 27.970811664432844,
+    "cyclone_mape_l1_compute_pct": 81.73855206106013,
+    "kendall_tau": 0.8911145902927308,
+    "directional_correct": 4,
+    "directional_pairs": 4,
+    "pairs": {
+      "dot": {
+        "predicted_speedup": 1.500009375058594,
+        "measured_speedup": 1.225893327728623,
+        "predicted": "faster",
+        "measured": "faster",
+        "agrees": true
+      },
+      "four_pass": {
+        "predicted_speedup": 2.2904470588235295,
+        "measured_speedup": 1.6230309430478504,
+        "predicted": "faster",
+        "measured": "faster",
+        "agrees": true
+      },
+      "gemm": {
+        "predicted_speedup": 32.0,
+        "measured_speedup": 12.654948105922701,
+        "predicted": "faster",
+        "measured": "faster",
+        "agrees": true
+      },
+      "scalar_int": {
+        "predicted_speedup": 7.111111111111111,
+        "measured_speedup": 5.983489518279451,
+        "predicted": "faster",
+        "measured": "faster",
+        "agrees": true
+      }
+    },
+    "l2_bandwidth": {
+      "achieved_bytes_per_cycle": 30.106544501936067,
+      "estimate": 32.0,
+      "l1_limited": false,
+      "update_suggested": false,
+      "advice": "within 15% of the 32 B/cycle estimate"
+    }
+  },
+  "kernels": [
+    {
+      "name": "dot_k4_l1",
+      "group": "l1_compute",
+      "pair": [
+        "dot",
+        "baseline"
+      ],
+      "predicted": 0.25,
+      "simulated": 0.25,
+      "cyclone": 0.5,
+      "measured": 0.217541522,
+      "error_pct": 14.920589734588699,
+      "measured_gflops": 34.741229768540464,
+      "predicted_gflops": 32.448,
+      "binding": "dependency_chain",
+      "effective_ghz": 3.77883,
+      "throttle_suspect": false,
+      "spread_pct": 0.691,
+      "events_per_element": {}
+    },
+    {
+      "name": "dot_k8_l1",
+      "group": "l1_compute",
+      "pair": [
+        "dot",
+        "optimized"
+      ],
+      "predicted": 0.166665625,
+      "simulated": 0.1640625,
+      "cyclone": 0.25,
+      "measured": 0.177455507,
+      "error_pct": -6.080330885420197,
+      "measured_gflops": 42.34943241293717,
+      "predicted_gflops": 48.67230420190126,
+      "binding": "load_ports",
+      "effective_ghz": 3.75757,
+      "throttle_suspect": false,
+      "spread_pct": 0.492,
+      "events_per_element": {}
+    },
+    {
+      "name": "dot_k8_l2",
+      "group": "memory",
+      "pair": null,
+      "predicted": 0.25,
+      "simulated": 0.25,
+      "cyclone": 0.25,
+      "measured": 0.265722956,
+      "error_pct": -5.917048431449787,
+      "measured_gflops": 28.30090449543245,
+      "predicted_gflops": 32.448,
+      "binding": "l2_bandwidth",
+      "effective_ghz": 3.7601,
+      "throttle_suspect": false,
+      "spread_pct": 0.55,
+      "events_per_element": {}
+    },
+    {
+      "name": "dot_k8_dram",
+      "group": "memory",
+      "pair": null,
+      "predicted": 0.381740625,
+      "simulated": 0.3821625,
+      "cyclone": 0.25,
+      "measured": 0.411951433,
+      "error_pct": -7.3335848791670495,
+      "measured_gflops": 18.34371577486417,
+      "predicted_gflops": 21.250030698199858,
+      "binding": "dram_bandwidth",
+      "effective_ghz": 3.77836,
+      "throttle_suspect": false,
+      "spread_pct": 2.82,
+      "events_per_element": {}
+    },
+    {
+      "name": "saxpy_l1",
+      "group": "l1_compute",
+      "pair": null,
+      "predicted": 0.25,
+      "simulated": 0.25,
+      "cyclone": 0.25,
+      "measured": 0.193345117,
+      "error_pct": 29.302463842415005,
+      "measured_gflops": 39.08172141735547,
+      "predicted_gflops": 32.448,
+      "binding": "store_ports",
+      "effective_ghz": 3.77813,
+      "throttle_suspect": false,
+      "spread_pct": 0.0514,
+      "events_per_element": {}
+    },
+    {
+      "name": "saxpy_dram",
+      "group": "memory",
+      "pair": null,
+      "predicted": 0.5726125,
+      "simulated": 0.57291875,
+      "cyclone": 0.25,
+      "measured": 0.438384388,
+      "error_pct": 30.61881665366239,
+      "measured_gflops": 17.236608343817206,
+      "predicted_gflops": 14.166648475190465,
+      "binding": "dram_bandwidth",
+      "effective_ghz": 3.77813,
+      "throttle_suspect": false,
+      "spread_pct": 2.26,
+      "events_per_element": {}
+    },
+    {
+      "name": "four_pass_unblocked_32m",
+      "group": "memory",
+      "pair": [
+        "four_pass",
+        "baseline"
+      ],
+      "predicted": 0.5726117647058824,
+      "simulated": null,
+      "cyclone": 0.25,
+      "measured": 0.376210102,
+      "error_pct": 52.20531337722622,
+      "measured_gflops": 20.08643563749918,
+      "predicted_gflops": 14.166666666666666,
+      "binding": "dram_bandwidth",
+      "effective_ghz": 3.77836,
+      "throttle_suspect": false,
+      "spread_pct": 4.52,
+      "events_per_element": {}
+    },
+    {
+      "name": "four_pass_blocked_32m",
+      "group": "memory",
+      "pair": [
+        "four_pass",
+        "optimized"
+      ],
+      "predicted": 0.25,
+      "simulated": null,
+      "cyclone": 0.25,
+      "measured": 0.231794781,
+      "error_pct": 7.8540245476881525,
+      "measured_gflops": 32.285282557763885,
+      "predicted_gflops": 32.448,
+      "binding": "store_ports",
+      "effective_ghz": 3.74178,
+      "throttle_suspect": false,
+      "spread_pct": 1.93,
+      "events_per_element": {}
+    },
+    {
+      "name": "gemm_naive_l1",
+      "group": "l1_compute",
+      "pair": [
+        "gemm",
+        "baseline"
+      ],
+      "predicted": 2.0,
+      "simulated": 2.0,
+      "cyclone": 4.0,
+      "measured": 0.862625445,
+      "error_pct": 131.85033685158686,
+      "measured_gflops": 8.724760026062064,
+      "predicted_gflops": 4.056,
+      "binding": "dependency_chain",
+      "effective_ghz": 3.7631,
+      "throttle_suspect": false,
+      "spread_pct": 0.133,
+      "events_per_element": {}
+    },
+    {
+      "name": "gemm_tiled_l1",
+      "group": "l1_compute",
+      "pair": [
+        "gemm",
+        "optimized"
+      ],
+      "predicted": 0.0625,
+      "simulated": 0.0625,
+      "cyclone": 0.125,
+      "measured": 0.0681650717,
+      "error_pct": -8.310813087577221,
+      "measured_gflops": 110.24913218128398,
+      "predicted_gflops": 129.792,
+      "binding": "dependency_chain",
+      "effective_ghz": 3.75757,
+      "throttle_suspect": false,
+      "spread_pct": 0.608,
+      "events_per_element": {}
+    },
+    {
+      "name": "stencil_1d_l1",
+      "group": "l1_compute",
+      "pair": null,
+      "predicted": 0.25,
+      "simulated": 0.25,
+      "cyclone": 0.375,
+      "measured": 0.348017107,
+      "error_pct": -28.1644508354585,
+      "measured_gflops": 54.270751696122794,
+      "predicted_gflops": 81.12,
+      "binding": "store_ports",
+      "effective_ghz": 3.77743,
+      "throttle_suspect": false,
+      "spread_pct": 8.22,
+      "events_per_element": {}
+    },
+    {
+      "name": "stencil_1d_l2",
+      "group": "memory",
+      "pair": null,
+      "predicted": 0.3750125,
+      "simulated": 0.34895625,
+      "cyclone": 0.375,
+      "measured": 0.269053298,
+      "error_pct": 39.38223496520754,
+      "measured_gflops": 70.22028772901345,
+      "predicted_gflops": 54.07819739342022,
+      "binding": "l2_bandwidth",
+      "effective_ghz": 3.7786,
+      "throttle_suspect": false,
+      "spread_pct": 0.689,
+      "events_per_element": {}
+    },
+    {
+      "name": "ptr_chase_l1",
+      "group": "l1_compute",
+      "pair": null,
+      "predicted": 3.0,
+      "simulated": 3.0,
+      "cyclone": 4.0,
+      "measured": 3.55275696,
+      "error_pct": -15.558535701243127,
+      "measured_gflops": 0.0,
+      "predicted_gflops": 0.0,
+      "binding": "dependency_chain",
+      "effective_ghz": 3.77767,
+      "throttle_suspect": false,
+      "spread_pct": 0.296,
+      "events_per_element": {}
+    },
+    {
+      "name": "scalar_int_chain",
+      "group": "l1_compute",
+      "pair": [
+        "scalar_int",
+        "baseline"
+      ],
+      "predicted": 1.0,
+      "simulated": 1.0,
+      "cyclone": 1.0,
+      "measured": 1.00122712,
+      "error_pct": -0.1225616022067027,
+      "measured_gflops": 0.0,
+      "predicted_gflops": 0.0,
+      "binding": "dependency_chain",
+      "effective_ghz": 4.05411,
+      "throttle_suspect": false,
+      "spread_pct": 0.342,
+      "events_per_element": {}
+    },
+    {
+      "name": "scalar_int_ilp",
+      "group": "l1_compute",
+      "pair": [
+        "scalar_int",
+        "optimized"
+      ],
+      "predicted": 0.140625,
+      "simulated": 0.140625,
+      "cyclone": 0.28125,
+      "measured": 0.167331641,
+      "error_pct": -15.960305439184692,
+      "measured_gflops": 0.0,
+      "predicted_gflops": 0.0,
+      "binding": "int_ports",
+      "effective_ghz": 3.7779,
+      "throttle_suspect": false,
+      "spread_pct": 0.173,
+      "events_per_element": {}
+    }
+  ]
+}

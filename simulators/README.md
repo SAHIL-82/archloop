@@ -1,8 +1,8 @@
 # simulators
 
 Profile-driven CPU microarchitecture simulator for Apple M1/M3/M4 P-cores. It predicts
-steady-state loop timing, in core and through the memory hierarchy. **Nothing is measured on
-hardware.**
+steady-state loop timing, in core and through the memory hierarchy. Predictions are not timings:
+accuracy is whatever the calibration below measures on your Mac.
 
 ```python
 from simulators.profiles.loader import get_profile, list_profiles
@@ -52,8 +52,25 @@ compare(original, optimized, "apple-m4", address_source="native", driver=driver_
 - The simulator can run up to ~16% faster than the analytical L2 bandwidth bound on some loops.
   `compare` takes speedups from the analytical layer.
 
+## Hardware calibration
+```bash
+sudo python3 -m simulators.calibration.run_calibration                  # PMU counters
+python3 -m simulators.calibration.run_calibration --mode=wallclock      # no root
+```
+Compiles and runs the 15 kernels in `calibration/kernels.py` on this Mac, prints a table and
+writes `calibration/calibration_report.json`. `compare` then quotes that report's error figures
+for the matching profile (`ARCHLOOP_CALIBRATION_REPORT` overrides the path).
+
+- Wall-clock mode converts time to cycles with a dependent-add chain timed around every run.
+  DRAM-bound kernels still vary by about 10% between runs.
+- kpc mode loads Apple's private `kperf`/`kperfdata` frameworks; a macOS update can break it.
+  It falls back to wall-clock and says why.
+- Only the profile matching this Mac is calibrated. The other profiles stay unverified.
+- The L2 figure is what one kernel achieved, so it only bounds the link from below.
+
 ## Not modelled
-Multiple cores (coherence, shared bandwidth), hardware write-streaming (every store miss reads the
+Overlap between iterations of an outer loop (only the innermost loop is timed, which can
+overstate a short reduction loop's cost by 2x), multiple cores (coherence, shared bandwidth), hardware write-streaming (every store miss reads the
 line first), branch mispredicts, scheduler queue sizes, thermals and clock changes. Overlap of
 cache misses is limited only by the load queue, which is optimistic for random access. Loops with
 function calls are refused; loops with internal branches count every path.
