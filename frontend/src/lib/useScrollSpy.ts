@@ -1,18 +1,33 @@
 import { useEffect, useState } from 'react'
 
-/** Returns the id of the section currently crossing the upper-middle of the viewport. */
+/**
+ * Returns the id of the last section (in `ids` order) whose top has passed the upper-middle of the viewport.
+ * Elements are looked up on every check, so sections mounted later (e.g. #benchmarks after a run) are tracked.
+ */
 export function useScrollSpy(ids: string[]): string {
   const [active, setActive] = useState(ids[0])
   const key = ids.join('|')
   useEffect(() => {
-    const els = key.split('|').map((id) => document.getElementById(id)).filter((e): e is HTMLElement => !!e)
-    if (!els.length) return
-    const io = new IntersectionObserver(
-      (entries) => { for (const e of entries) if (e.isIntersecting) setActive(e.target.id) },
-      { rootMargin: '-45% 0px -50% 0px' },
-    )
-    els.forEach((e) => io.observe(e))
-    return () => io.disconnect()
+    const list = key.split('|')
+    const update = () => {
+      const line = window.innerHeight * 0.45
+      let current = list[0]
+      for (const id of list) {
+        const el = document.getElementById(id)
+        if (el && el.getBoundingClientRect().top <= line) current = id
+      }
+      setActive(current)
+    }
+    // Also fires when content mounts or unmounts without any scrolling.
+    const ro = new ResizeObserver(update)
+    ro.observe(document.body)
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
   }, [key])
   return active
 }
