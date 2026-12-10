@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-10T13:02:33+00:00",
+  "generated": "2026-12-10T13:11:40+00:00",
   "profile": "apple_m3_everest",
   "host": {
     "brand": "Apple M3",
@@ -8,51 +8,51 @@
     "notes": [],
     "kpep_db": "as4"
   },
-  "mode": "wallclock",
+  "mode": "kpc",
   "fallback_reasons": [],
   "skipped_events": [],
   "peak_ghz": 4.056,
   "metrics": {
     "kernels": 15,
-    "mape_l1_compute_pct": 27.807820886631223,
-    "mape_all_pct": 26.238760722272144,
-    "sim_mape_l1_compute_pct": 27.970811664432844,
-    "cyclone_mape_l1_compute_pct": 81.73855206106013,
+    "mape_l1_compute_pct": 28.401654572983023,
+    "mape_all_pct": 24.855360132567412,
+    "sim_mape_l1_compute_pct": 28.56537542625677,
+    "cyclone_mape_l1_compute_pct": 81.40056935291297,
     "kendall_tau": 0.8911145902927308,
     "directional_correct": 4,
     "directional_pairs": 4,
     "pairs": {
       "dot": {
         "predicted_speedup": 1.500009375058594,
-        "measured_speedup": 1.225893327728623,
+        "measured_speedup": 1.2242802750314106,
         "predicted": "faster",
         "measured": "faster",
         "agrees": true
       },
       "four_pass": {
         "predicted_speedup": 2.2904470588235295,
-        "measured_speedup": 1.6230309430478504,
+        "measured_speedup": 1.7444493541467259,
         "predicted": "faster",
         "measured": "faster",
         "agrees": true
       },
       "gemm": {
         "predicted_speedup": 32.0,
-        "measured_speedup": 12.654948105922701,
+        "measured_speedup": 12.792202082557065,
         "predicted": "faster",
         "measured": "faster",
         "agrees": true
       },
       "scalar_int": {
         "predicted_speedup": 7.111111111111111,
-        "measured_speedup": 5.983489518279451,
+        "measured_speedup": 5.98506928526349,
         "predicted": "faster",
         "measured": "faster",
         "agrees": true
       }
     },
     "l2_bandwidth": {
-      "achieved_bytes_per_cycle": 30.106544501936067,
+      "achieved_bytes_per_cycle": 30.05686537259112,
       "estimate": 32.0,
       "l1_limited": false,
       "update_suggested": false,
@@ -70,15 +70,23 @@
       "predicted": 0.25,
       "simulated": 0.25,
       "cyclone": 0.5,
-      "measured": 0.217541522,
-      "error_pct": 14.920589734588699,
-      "measured_gflops": 34.741229768540464,
+      "measured": 0.216286477,
+      "error_pct": 15.587439153673946,
+      "measured_gflops": 34.87023370397772,
       "predicted_gflops": 32.448,
       "binding": "dependency_chain",
-      "effective_ghz": 3.77883,
+      "effective_ghz": 3.77098,
       "throttle_suspect": false,
-      "spread_pct": 0.691,
-      "events_per_element": {}
+      "spread_pct": 0.0541,
+      "events_per_element": {
+        "FIXED_CYCLES": 0.216286477,
+        "FIXED_INSTRUCTIONS": 0.692673139,
+        "L1D_CACHE_MISS_LD_NONSPEC": -1.11758709e-08,
+        "BRANCH_COND_MISPRED_NONSPEC": 0.000244148076,
+        "MAP_STALL_DISPATCH": 0.0284814462,
+        "MAP_DISPATCH_BUBBLE": 0.000325519592,
+        "RETIRE_UOP": 0.879882824
+      }
     },
     {
       "name": "dot_k8_l1",
@@ -90,15 +98,23 @@
       "predicted": 0.166665625,
       "simulated": 0.1640625,
       "cyclone": 0.25,
-      "measured": 0.177455507,
-      "error_pct": -6.080330885420197,
-      "measured_gflops": 42.34943241293717,
+      "measured": 0.176664185,
+      "error_pct": -5.659641766099897,
+      "measured_gflops": 42.74912880615842,
       "predicted_gflops": 48.67230420190126,
       "binding": "load_ports",
-      "effective_ghz": 3.75757,
+      "effective_ghz": 3.77612,
       "throttle_suspect": false,
-      "spread_pct": 0.492,
-      "events_per_element": {}
+      "spread_pct": 0.274,
+      "events_per_element": {
+        "FIXED_CYCLES": 0.176664185,
+        "FIXED_INSTRUCTIONS": 0.66334264,
+        "L1D_CACHE_MISS_LD_NONSPEC": 3.7252903e-09,
+        "BRANCH_COND_MISPRED_NONSPEC": 0.000244148076,
+        "MAP_STALL_DISPATCH": 0.0759870037,
+        "MAP_DISPATCH_BUBBLE": 0.000320468098,
+        "RETIRE_UOP": 0.882080082
+      }
     },
     {
       "name": "dot_k8_l2",
@@ -107,15 +123,23 @@
       "predicted": 0.25,
       "simulated": 0.25,
       "cyclone": 0.25,
-      "measured": 0.265722956,
-      "error_pct": -5.917048431449787,
-      "measured_gflops": 28.30090449543245,
+      "measured": 0.266162153,
+      "error_pct": -6.07229571065275,
+      "measured_gflops": 28.377062309080433,
       "predicted_gflops": 32.448,
       "binding": "l2_bandwidth",
-      "effective_ghz": 3.7601,
+      "effective_ghz": 3.77645,
       "throttle_suspect": false,
-      "spread_pct": 0.55,
-      "events_per_element": {}
+      "spread_pct": 0.0536,
+      "events_per_element": {
+        "FIXED_CYCLES": 0.266162153,
+        "FIXED_INSTRUCTIONS": 0.656343065,
+        "L1D_CACHE_MISS_LD_NONSPEC": 0.0199228376,
+        "BRANCH_COND_MISPRED_NONSPEC": 1.90734863e-06,
+        "MAP_STALL_DISPATCH": 0.168735158,
+        "MAP_DISPATCH_BUBBLE": 2.73808837e-06,
+        "RETIRE_UOP": 0.875055313
+      }
     },
     {
       "name": "dot_k8_dram",
@@ -124,15 +148,23 @@
       "predicted": 0.381740625,
       "simulated": 0.3821625,
       "cyclone": 0.25,
-      "measured": 0.411951433,
-      "error_pct": -7.3335848791670495,
-      "measured_gflops": 18.34371577486417,
+      "measured": 0.406227201,
+      "error_pct": -6.027803145560403,
+      "measured_gflops": 18.552327321872276,
       "predicted_gflops": 21.250030698199858,
       "binding": "dram_bandwidth",
-      "effective_ghz": 3.77836,
+      "effective_ghz": 3.76823,
       "throttle_suspect": false,
-      "spread_pct": 2.82,
-      "events_per_element": {}
+      "spread_pct": 0.659,
+      "events_per_element": {
+        "FIXED_CYCLES": 0.406227201,
+        "FIXED_INSTRUCTIONS": 0.656364188,
+        "L1D_CACHE_MISS_LD_NONSPEC": 0.126148574,
+        "BRANCH_COND_MISPRED_NONSPEC": 1.1920929e-07,
+        "MAP_STALL_DISPATCH": 0.308757119,
+        "MAP_DISPATCH_BUBBLE": 4.09781933e-07,
+        "RETIRE_UOP": 0.875003457
+      }
     },
     {
       "name": "saxpy_l1",
@@ -141,15 +173,23 @@
       "predicted": 0.25,
       "simulated": 0.25,
       "cyclone": 0.25,
-      "measured": 0.193345117,
-      "error_pct": 29.302463842415005,
-      "measured_gflops": 39.08172141735547,
+      "measured": 0.194486208,
+      "error_pct": 28.543819415719188,
+      "measured_gflops": 38.818485267603144,
       "predicted_gflops": 32.448,
       "binding": "store_ports",
-      "effective_ghz": 3.77813,
+      "effective_ghz": 3.77483,
       "throttle_suspect": false,
-      "spread_pct": 0.0514,
-      "events_per_element": {}
+      "spread_pct": 0.0205,
+      "events_per_element": {
+        "FIXED_CYCLES": 0.194486208,
+        "FIXED_INSTRUCTIONS": 0.754676543,
+        "L1D_CACHE_MISS_LD_NONSPEC": 7.4505806e-08,
+        "BRANCH_COND_MISPRED_NONSPEC": 0.000244148076,
+        "MAP_STALL_DISPATCH": 0.0722661205,
+        "MAP_DISPATCH_BUBBLE": 0.000244162977,
+        "RETIRE_UOP": 1.06640626
+      }
     },
     {
       "name": "saxpy_dram",
@@ -158,15 +198,23 @@
       "predicted": 0.5726125,
       "simulated": 0.57291875,
       "cyclone": 0.25,
-      "measured": 0.438384388,
-      "error_pct": 30.61881665366239,
-      "measured_gflops": 17.236608343817206,
+      "measured": 0.498378851,
+      "error_pct": 14.895023906221084,
+      "measured_gflops": 14.86130477876157,
       "predicted_gflops": 14.166648475190465,
       "binding": "dram_bandwidth",
-      "effective_ghz": 3.77813,
+      "effective_ghz": 3.70328,
       "throttle_suspect": false,
-      "spread_pct": 2.26,
-      "events_per_element": {}
+      "spread_pct": 3.47,
+      "events_per_element": {
+        "FIXED_CYCLES": 0.498378851,
+        "FIXED_INSTRUCTIONS": 0.751417175,
+        "L1D_CACHE_MISS_LD_NONSPEC": 0.0834259689,
+        "BRANCH_COND_MISPRED_NONSPEC": 1.1920929e-07,
+        "MAP_STALL_DISPATCH": 0.378562719,
+        "MAP_DISPATCH_BUBBLE": 3.84971499e-05,
+        "RETIRE_UOP": 1.06250197
+      }
     },
     {
       "name": "four_pass_unblocked_32m",
@@ -178,15 +226,23 @@
       "predicted": 0.5726117647058824,
       "simulated": null,
       "cyclone": 0.25,
-      "measured": 0.376210102,
-      "error_pct": 52.20531337722622,
-      "measured_gflops": 20.08643563749918,
+      "measured": 0.403892741,
+      "error_pct": 41.77322506172062,
+      "measured_gflops": 18.692289396703963,
       "predicted_gflops": 14.166666666666666,
       "binding": "dram_bandwidth",
-      "effective_ghz": 3.77836,
+      "effective_ghz": 3.77484,
       "throttle_suspect": false,
-      "spread_pct": 4.52,
-      "events_per_element": {}
+      "spread_pct": 1.51,
+      "events_per_element": {
+        "FIXED_CYCLES": 0.403892741,
+        "FIXED_INSTRUCTIONS": 0.750073962,
+        "L1D_CACHE_MISS_LD_NONSPEC": 0.0752102658,
+        "BRANCH_COND_MISPRED_NONSPEC": 2.38418579e-07,
+        "MAP_STALL_DISPATCH": 0.270805016,
+        "MAP_DISPATCH_BUBBLE": 3.65078449e-07,
+        "RETIRE_UOP": 1.07812732
+      }
     },
     {
       "name": "four_pass_blocked_32m",
@@ -198,15 +254,23 @@
       "predicted": 0.25,
       "simulated": null,
       "cyclone": 0.25,
-      "measured": 0.231794781,
-      "error_pct": 7.8540245476881525,
-      "measured_gflops": 32.285282557763885,
+      "measured": 0.231530219,
+      "error_pct": 7.9772658099545914,
+      "measured_gflops": 32.654484726246466,
       "predicted_gflops": 32.448,
       "binding": "store_ports",
-      "effective_ghz": 3.74178,
+      "effective_ghz": 3.78025,
       "throttle_suspect": false,
-      "spread_pct": 1.93,
-      "events_per_element": {}
+      "spread_pct": 0.0942,
+      "events_per_element": {
+        "FIXED_CYCLES": 0.231530219,
+        "FIXED_INSTRUCTIONS": 0.753702432,
+        "L1D_CACHE_MISS_LD_NONSPEC": 0.00962532312,
+        "BRANCH_COND_MISPRED_NONSPEC": 0.00024420023,
+        "MAP_STALL_DISPATCH": 0.109756101,
+        "MAP_DISPATCH_BUBBLE": 0.000343978405,
+        "RETIRE_UOP": 1.06610197
+      }
     },
     {
       "name": "gemm_naive_l1",
@@ -218,15 +282,23 @@
       "predicted": 2.0,
       "simulated": 2.0,
       "cyclone": 4.0,
-      "measured": 0.862625445,
-      "error_pct": 131.85033685158686,
-      "measured_gflops": 8.724760026062064,
+      "measured": 0.864421915,
+      "error_pct": 131.36849787062607,
+      "measured_gflops": 8.702625268356368,
       "predicted_gflops": 4.056,
       "binding": "dependency_chain",
-      "effective_ghz": 3.7631,
+      "effective_ghz": 3.76137,
       "throttle_suspect": false,
-      "spread_pct": 0.133,
-      "events_per_element": {}
+      "spread_pct": 0.0209,
+      "events_per_element": {
+        "FIXED_CYCLES": 0.864421915,
+        "FIXED_INSTRUCTIONS": 4.61560905,
+        "L1D_CACHE_MISS_LD_NONSPEC": 0.000102308061,
+        "BRANCH_COND_MISPRED_NONSPEC": 0.00021704921,
+        "MAP_STALL_DISPATCH": 5.92337714e-05,
+        "MAP_DISPATCH_BUBBLE": 0.00053080806,
+        "RETIRE_UOP": 4.61525352
+      }
     },
     {
       "name": "gemm_tiled_l1",
@@ -238,15 +310,23 @@
       "predicted": 0.0625,
       "simulated": 0.0625,
       "cyclone": 0.125,
-      "measured": 0.0681650717,
-      "error_pct": -8.310813087577221,
-      "measured_gflops": 110.24913218128398,
+      "measured": 0.0675741291,
+      "error_pct": -7.508981865664923,
+      "measured_gflops": 111.91442791380348,
       "predicted_gflops": 129.792,
       "binding": "dependency_chain",
-      "effective_ghz": 3.75757,
+      "effective_ghz": 3.78126,
       "throttle_suspect": false,
-      "spread_pct": 0.608,
-      "events_per_element": {}
+      "spread_pct": 0.0482,
+      "events_per_element": {
+        "FIXED_CYCLES": 0.0675741291,
+        "FIXED_INSTRUCTIONS": 0.412761312,
+        "L1D_CACHE_MISS_LD_NONSPEC": 3.85222612e-07,
+        "BRANCH_COND_MISPRED_NONSPEC": 2.82603282e-05,
+        "MAP_STALL_DISPATCH": 0.0175775665,
+        "MAP_DISPATCH_BUBBLE": 2.84016132e-05,
+        "RETIRE_UOP": 0.445280855
+      }
     },
     {
       "name": "stencil_1d_l1",
@@ -255,15 +335,23 @@
       "predicted": 0.25,
       "simulated": 0.25,
       "cyclone": 0.375,
-      "measured": 0.348017107,
-      "error_pct": -28.1644508354585,
-      "measured_gflops": 54.270751696122794,
+      "measured": 0.386278895,
+      "error_pct": -35.27992255440205,
+      "measured_gflops": 48.94365248714921,
       "predicted_gflops": 81.12,
       "binding": "store_ports",
-      "effective_ghz": 3.77743,
+      "effective_ghz": 3.78118,
       "throttle_suspect": false,
-      "spread_pct": 8.22,
-      "events_per_element": {}
+      "spread_pct": 5.67,
+      "events_per_element": {
+        "FIXED_CYCLES": 0.386278895,
+        "FIXED_INSTRUCTIONS": 1.72257925,
+        "L1D_CACHE_MISS_LD_NONSPEC": 2.0126395e-07,
+        "BRANCH_COND_MISPRED_NONSPEC": 0.000244267347,
+        "MAP_STALL_DISPATCH": 0.109563756,
+        "MAP_DISPATCH_BUBBLE": 0.000303148233,
+        "RETIRE_UOP": 1.90571568
+      }
     },
     {
       "name": "stencil_1d_l2",
@@ -272,15 +360,23 @@
       "predicted": 0.3750125,
       "simulated": 0.34895625,
       "cyclone": 0.375,
-      "measured": 0.269053298,
-      "error_pct": 39.38223496520754,
-      "measured_gflops": 70.22028772901345,
+      "measured": 0.266970011,
+      "error_pct": 40.46989719755452,
+      "measured_gflops": 70.7910972067945,
       "predicted_gflops": 54.07819739342022,
       "binding": "l2_bandwidth",
-      "effective_ghz": 3.7786,
+      "effective_ghz": 3.77982,
       "throttle_suspect": false,
-      "spread_pct": 0.689,
-      "events_per_element": {}
+      "spread_pct": 0.591,
+      "events_per_element": {
+        "FIXED_CYCLES": 0.266970011,
+        "FIXED_INSTRUCTIONS": 1.68865185,
+        "L1D_CACHE_MISS_LD_NONSPEC": 0.0347384002,
+        "BRANCH_COND_MISPRED_NONSPEC": 7.62951095e-06,
+        "MAP_STALL_DISPATCH": 0.0440462769,
+        "MAP_DISPATCH_BUBBLE": 1.04272467e-05,
+        "RETIRE_UOP": 1.87595945
+      }
     },
     {
       "name": "ptr_chase_l1",
@@ -289,15 +385,23 @@
       "predicted": 3.0,
       "simulated": 3.0,
       "cyclone": 4.0,
-      "measured": 3.55275696,
-      "error_pct": -15.558535701243127,
+      "measured": 3.55631423,
+      "error_pct": -15.642999859435928,
       "measured_gflops": 0.0,
       "predicted_gflops": 0.0,
       "binding": "dependency_chain",
-      "effective_ghz": 3.77767,
+      "effective_ghz": 3.99481,
       "throttle_suspect": false,
-      "spread_pct": 0.296,
-      "events_per_element": {}
+      "spread_pct": 21.1,
+      "events_per_element": {
+        "FIXED_CYCLES": 3.55631423,
+        "FIXED_INSTRUCTIONS": 3.01635277,
+        "L1D_CACHE_MISS_LD_NONSPEC": -3.88622284e-05,
+        "BRANCH_COND_MISPRED_NONSPEC": 0.00195431709,
+        "MAP_STALL_DISPATCH": 2.61520344,
+        "MAP_DISPATCH_BUBBLE": 0.00667756796,
+        "RETIRE_UOP": 2.01339334
+      }
     },
     {
       "name": "scalar_int_chain",
@@ -309,15 +413,23 @@
       "predicted": 1.0,
       "simulated": 1.0,
       "cyclone": 1.0,
-      "measured": 1.00122712,
-      "error_pct": -0.1225616022067027,
+      "measured": 1.00102527,
+      "error_pct": -0.1024219898065078,
       "measured_gflops": 0.0,
       "predicted_gflops": 0.0,
       "binding": "dependency_chain",
-      "effective_ghz": 4.05411,
+      "effective_ghz": 4.0119,
       "throttle_suspect": false,
-      "spread_pct": 0.342,
-      "events_per_element": {}
+      "spread_pct": 7.41,
+      "events_per_element": {
+        "FIXED_CYCLES": 1.00102527,
+        "FIXED_INSTRUCTIONS": 1.25056376,
+        "L1D_CACHE_MISS_LD_NONSPEC": 7.4505806e-08,
+        "BRANCH_COND_MISPRED_NONSPEC": 3.04877758e-05,
+        "MAP_STALL_DISPATCH": 0.875312001,
+        "MAP_DISPATCH_BUBBLE": 3.10689211e-05,
+        "RETIRE_UOP": 1.1254883
+      }
     },
     {
       "name": "scalar_int_ilp",
@@ -329,15 +441,23 @@
       "predicted": 0.140625,
       "simulated": 0.140625,
       "cyclone": 0.28125,
-      "measured": 0.167331641,
-      "error_pct": -15.960305439184692,
+      "measured": 0.167253748,
+      "error_pct": -15.921166681418708,
       "measured_gflops": 0.0,
       "predicted_gflops": 0.0,
       "binding": "int_ports",
-      "effective_ghz": 3.7779,
+      "effective_ghz": 3.77101,
       "throttle_suspect": false,
-      "spread_pct": 0.173,
-      "events_per_element": {}
+      "spread_pct": 1.92,
+      "events_per_element": {
+        "FIXED_CYCLES": 0.167253748,
+        "FIXED_INSTRUCTIONS": 1.25095943,
+        "L1D_CACHE_MISS_LD_NONSPEC": 3.7252903e-09,
+        "BRANCH_COND_MISPRED_NONSPEC": 3.05138528e-05,
+        "MAP_STALL_DISPATCH": 0.0404215381,
+        "MAP_DISPATCH_BUBBLE": 0.000548839569,
+        "RETIRE_UOP": 1.12594604
+      }
     }
   ]
 }
