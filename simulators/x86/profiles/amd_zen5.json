@@ -13,7 +13,8 @@
     "Clocks, DRAM, TLBs and L3 size describe a typical desktop part.",
     "fp4/fp5 are the FP store and transfer pipes; fp0-fp3 are the four 512-bit compute pipes.",
     "Load queue 64 is approximate; store queue is reported as 96-104 and the lower figure is used.",
-    "x86_ext.pipes and uop_cache.window_bytes drive the engines; they are estimates from published block diagrams and uops.info throughputs, not measurements."
+    "x86_ext.pipes and uop_cache.window_bytes drive the engines; they are estimates from published block diagrams and uops.info throughputs, not measurements.",
+    "x86_ext.store_forwarding and l2_miss_queue are published or estimated figures, not measured here."
   ],
   "isa": {
     "arch": "x86_64",
@@ -618,6 +619,11 @@
         "bits": 256
       }
     },
-    "latency_note": "Zen 5 latencies are uops.info measurements (e.g. 3c VFMADD231PD zmm, 1c VPSHUFB zmm); AMD's documented simple-SIMD latencies differ from these measurements for some forms."
+    "latency_note": "Zen 5 latencies are uops.info measurements (e.g. 3c VFMADD231PD zmm, 1c VPSHUFB zmm); AMD's documented simple-SIMD latencies differ from these measurements for some forms.",
+    "store_forwarding": {
+      "cycles": 6,
+      "cross_line_extra": 5,
+      "fail_cycles": 13
+    }
   }
 }

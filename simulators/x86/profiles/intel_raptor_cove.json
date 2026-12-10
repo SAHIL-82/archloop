@@ -15,7 +15,9 @@
     "ADL-P tables include ZMM forms measured with AVX-512 enabled; consumer parts have it fused off.",
     "uops.info port letters are read as A = port 11 (load) and B = port 10 (ALU), inferred from their groupings.",
     "L3 latency is the middle of the 40-64 cycle range (ring clock varies).",
-    "x86_ext.pipes and uop_cache.window_bytes drive the engines; they are estimates from published block diagrams and uops.info throughputs, not measurements."
+    "x86_ext.pipes and uop_cache.window_bytes drive the engines; they are estimates from published block diagrams and uops.info throughputs, not measurements.",
+    "L3 latency 48 cycles is the nominal figure used; the ring varies with core position.",
+    "x86_ext.store_forwarding and l2_miss_queue are published or estimated figures, not measured here."
   ],
   "isa": {
     "arch": "x86_64",
@@ -390,7 +392,7 @@
       "size_kib": 36864,
       "ways": 12,
       "line_bytes": 64,
-      "latency_cycles": 52,
+      "latency_cycles": 48,
       "shared": true
     },
     "dram_bandwidth_gbs": 89.6,
@@ -460,7 +462,7 @@
       "l2_latency_cycles": 13,
       "l2_bytes_per_cycle": 64,
       "slc_ways": 12,
-      "slc_latency_ns": 8.97,
+      "slc_latency_ns": 8.28,
       "slc_bytes_per_cycle": 32,
       "dram_latency_ns": 80,
       "dram_efficiency": 0.85,
@@ -575,7 +577,10 @@
     "store_forwarding": {
       "fast_path_name": "FSFP",
       "fast_cycles": 1.01,
-      "sib_disabled_cycles": 5.1
+      "sib_disabled_cycles": 5.1,
+      "cycles": 5.1,
+      "cross_line_extra": 5,
+      "fail_cycles": 13
     },
     "uops_table": {
       "arch": "ADL-P",
@@ -584,6 +589,7 @@
     "pipes": {
       "selection": "uica_wide",
       "fp_datapath_bits": 256
-    }
+    },
+    "l2_miss_queue": 48
   }
 }

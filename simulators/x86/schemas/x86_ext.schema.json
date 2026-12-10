@@ -13,6 +13,7 @@
   ],
   "properties": {
     "latency_note": { "type": "string" },
+    "l2_miss_queue": { "$ref": "#/$defs/posint" },
     "pipes": {
       "type": "object",
       "additionalProperties": false,
@@ -126,8 +127,11 @@
     "store_forwarding": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["fast_path_name", "fast_cycles", "sib_disabled_cycles"],
+      "required": ["cycles", "cross_line_extra", "fail_cycles"],
       "properties": {
+        "cycles": { "type": "number", "exclusiveMinimum": 0 },
+        "cross_line_extra": { "type": "number", "minimum": 0 },
+        "fail_cycles": { "type": "number", "exclusiveMinimum": 0 },
         "fast_path_name": { "type": "string" },
         "fast_cycles": { "type": "number", "exclusiveMinimum": 0 },
         "sib_disabled_cycles": { "type": "number", "exclusiveMinimum": 0 }

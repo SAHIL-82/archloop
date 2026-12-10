@@ -12,7 +12,8 @@
     "Port `kind` is single-valued, so shared int/vector ports are fp_simd; select ports by capability.",
     "Clocks, DRAM, TLBs and L3 size describe a typical desktop part.",
     "Client Skylake: no AVX-512. The SKX table is extracted for server-part reference only.",
-    "x86_ext.pipes and uop_cache.window_bytes drive the engines; they are estimates from published block diagrams and uops.info throughputs, not measurements."
+    "x86_ext.pipes and uop_cache.window_bytes drive the engines; they are estimates from published block diagrams and uops.info throughputs, not measurements.",
+    "x86_ext.store_forwarding and l2_miss_queue are published or estimated figures, not measured here."
   ],
   "isa": {
     "arch": "x86_64",
@@ -534,6 +535,11 @@
     "pipes": {
       "selection": "uica_skl",
       "fp_datapath_bits": 256
+    },
+    "store_forwarding": {
+      "cycles": 5,
+      "cross_line_extra": 5,
+      "fail_cycles": 13
     }
   }
 }

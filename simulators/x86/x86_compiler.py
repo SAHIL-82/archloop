@@ -114,5 +114,14 @@ def assemble(source: str, timeout: float = 60) -> list:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=tmp)
             if proc.returncode != 0:
                 raise CompileError(proc.stderr.strip())
-    return [(int(m.group(1), 16), bytes.fromhex(m.group(2)), m.group(3))
-            for m in map(_DISASSEMBLY.match, proc.stdout.splitlines()) if m]
+    rows, prefix = [], None
+    for m in map(_DISASSEMBLY.match, proc.stdout.splitlines()):
+        if not m:
+            continue
+        offset, encoding, text = int(m.group(1), 16), bytes.fromhex(m.group(2)), m.group(3)
+        if prefix:  # llvm-objdump prints `lock` on its own line: it is part of the next instruction
+            offset, encoding, text = prefix[0], prefix[1] + encoding, f"{prefix[2]} {text}"
+        prefix = (offset, encoding, text) if text.strip() == "lock" else None
+        if not prefix:
+            rows.append((offset, encoding, text))
+    return rows
