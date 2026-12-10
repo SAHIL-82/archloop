@@ -15,7 +15,8 @@ tp_loop, tp_unrolled (reciprocal throughput, cycles), uops (executed), uops_reti
 div_cycles, complex_decoder, simple_decoders, latency (per operand pair), lat_min / lat_max
 (register-to-register only; address and memory paths stay in `latency`), unlaminated (Intel:
 indexed form takes more retire slots than the base form), indexed / same_reg (same measurement
-fields for those operand choices). null means uops.info does not give the value.
+fields for those operand choices), operand_info (what latency start/end index), macro_fusible
+(conditional jumps this instruction fuses with). null means uops.info does not give the value.
 """
 import argparse
 import gzip
@@ -28,7 +29,7 @@ from pathlib import Path
 
 SOURCE_URL = "https://uops.info/instructions.xml"
 DEFAULT_ARCHS = ("SKL", "SKX", "ADL-P", "ZEN4", "ZEN5")
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MEASURES = {
     "tp_loop": "TP_loop", "tp_unrolled": "TP_unrolled", "uops": "uops",
     "uops_retire_slots": "uops_retire_slots", "uops_mite": "uops_MITE", "uops_ms": "uops_MS",
@@ -74,6 +75,21 @@ def latencies(measurement):
     return sorted(entries, key=lambda e: (e["start"], e["end"]))
 
 
+def operand_info(instruction):
+    """Operand descriptors; `idx` is what latency `start` / `end` refer to."""
+    out = []
+    for node in instruction.findall("operand"):
+        text = (node.text or "").strip()
+        out.append({
+            "idx": int(node.get("idx", 0)), "type": node.get("type"),
+            "r": node.get("r") == "1", "w": node.get("w") == "1",
+            "width": int(node.get("width")) if node.get("width") else None,
+            "suppressed": node.get("suppressed") == "1",
+            "fixed_reg": text if text and "," not in text and node.get("type") == "reg" else None,
+        })
+    return out
+
+
 def record(instruction, measurement):
     string = instruction.get("string")
     operands = re.search(r"\((.*)\)\s*$", string)
@@ -89,6 +105,8 @@ def record(instruction, measurement):
         "width_bits": max(widths) if widths else None,
         **measure(measurement.attrib),
         "latency": latencies(measurement),
+        "operand_info": operand_info(instruction),
+        "macro_fusible": sorted(filter(None, measurement.get("macro_fusible", "").split(";"))),
     }
     out["msrom"] = None if out["uops_ms"] is None else out["uops_ms"] > 0
     reg = [e[k] for e in out["latency"] for k in ("cycles", "min_cycles", "max_cycles") if k in e]

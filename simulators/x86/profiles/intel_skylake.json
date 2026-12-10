@@ -477,9 +477,12 @@
       "name": "dsb",
       "entries": 1536,
       "width": 6,
-      "read_ports": null
+      "read_ports": null,
+      "line_uops": 6,
+      "ways_per_32b": 3,
+      "max_branches_per_line": 2
     },
-    "idq_entries": null,
+    "idq_entries": 64,
     "loop_buffer": {
       "enabled": false,
       "reason": "Disabled by microcode for erratum SKL150."

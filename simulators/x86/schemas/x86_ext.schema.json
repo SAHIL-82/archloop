@@ -35,7 +35,10 @@
         "entries": { "$ref": "#/$defs/posint" },
         "entries_max": { "$ref": "#/$defs/posint" },
         "width": { "$ref": "#/$defs/posint" },
-        "read_ports": { "$ref": "#/$defs/optint" }
+        "read_ports": { "$ref": "#/$defs/optint" },
+        "line_uops": { "$ref": "#/$defs/posint" },
+        "ways_per_32b": { "$ref": "#/$defs/posint" },
+        "max_branches_per_line": { "$ref": "#/$defs/posint" }
       }
     },
     "idq_entries": { "$ref": "#/$defs/optint" },

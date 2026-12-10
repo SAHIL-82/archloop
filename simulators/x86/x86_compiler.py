@@ -17,6 +17,7 @@ vector_width=256 (-mprefer-vector-width=256) for YMM-only code.
 The source is handed to the local compiler, so sandbox it before exposing this to untrusted callers.
 """
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -48,13 +49,18 @@ def check_flags(flags, profile: dict) -> None:
 
 
 def compile_kernel(source: str, profile: dict, extra_flags=(), vector_width: int = None,
-                   timeout: float = 60) -> CompileResult:
+                   timeout: float = 60, syntax: str = "att") -> CompileResult:
+    """syntax="intel" emits Intel-syntax assembly, which asm_parser requires."""
     extra_flags = list(extra_flags)
     check_flags(extra_flags, profile)
     if vector_width is not None:
         if vector_width > profile["isa"]["simd_bits"]:
             raise ForbiddenFlagError(f"{profile['id']} has no {vector_width}-bit SIMD")
         extra_flags.append(f"-mprefer-vector-width={vector_width}")
+    if syntax not in ("att", "intel"):
+        raise ValueError(f"unknown syntax {syntax!r}")
+    if syntax == "intel":
+        extra_flags.append("-masm=intel")
     clang = find_clang()
     if not clang:
         raise CompileError("clang++ not found (set CLANGXX)")
@@ -83,3 +89,30 @@ def mca(asm: str, profile: dict, timeout: float = 60) -> str:
     if proc.returncode != 0:
         raise CompileError(proc.stderr.strip())
     return proc.stdout
+
+
+_DISASSEMBLY = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*(.*)$")
+
+
+def find_llvm_tool(name: str):
+    mca_path = find_llvm_mca()
+    if mca_path and os.access(Path(mca_path).with_name(name), os.X_OK):
+        return str(Path(mca_path).with_name(name))
+    return shutil.which(name)
+
+
+def assemble(source: str, timeout: float = 60) -> list:
+    """Assemble Intel-syntax text and return [(offset, encoding bytes, disassembly)] in order."""
+    assembler, objdump = find_llvm_tool("llvm-mc"), find_llvm_tool("llvm-objdump")
+    if not assembler or not objdump:
+        raise CompileError("llvm-mc and llvm-objdump are needed for instruction encodings")
+    with tempfile.TemporaryDirectory(prefix="archloop-x86-") as tmp:
+        src, obj = Path(tmp) / "block.s", Path(tmp) / "block.o"
+        src.write_text(".intel_syntax noprefix\n" + source)
+        for cmd in ([assembler, f"-triple={TRIPLE}", "-filetype=obj", str(src), "-o", str(obj)],
+                    [objdump, "-d", "--x86-asm-syntax=intel", str(obj)]):
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=tmp)
+            if proc.returncode != 0:
+                raise CompileError(proc.stderr.strip())
+    return [(int(m.group(1), 16), bytes.fromhex(m.group(2)), m.group(3))
+            for m in map(_DISASSEMBLY.match, proc.stdout.splitlines()) if m]
