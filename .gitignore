@@ -18,3 +18,4 @@ benchmarks/failures.jsonl
 .agents/
 .claude/
 skills-lock.json
+.claude/worktrees/
