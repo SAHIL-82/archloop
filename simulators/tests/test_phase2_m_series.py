@@ -299,14 +299,50 @@ def test_work_per_iteration_reads_stride_of_slp_vectorized_unrolled_loop():
     assert work_per_iteration(counted_loop(*SLP_BODY), "") == (4, "loop counter")
 
 
+@pytest.mark.parametrize("body, step, elements", [
+    (("ldr q0, [x15], #16", "add.4s v1, v1, v0"), 1, 4),       # counter counts vectors
+    (("ldp q0, q1, [x15], #32", "add.4s v2, v0, v1"), 2, 8),   # two vectors, counted as two
+    (("ldr q0, [x15, x17]", "add.4s v1, v1, v0"), 16, 4),      # counter is a byte offset
+])
+def test_work_per_iteration_reads_simd_lane_stride(body, step, elements):
+    assert work_per_iteration(counted_loop(*body, step=step), "") == (elements, "SIMD lanes")
+
+
 @pytest.mark.parametrize("body, step", [
-    (("ldr q0, [x15], #16", "add.4s v1, v1, v0"), 1),    # counter counts vectors
-    (("ldp q0, q1, [x15], #32", "add.4s v2, v0, v1"), 2),  # two vectors, counted as two
-    (("ldr q0, [x15, x17]", "add.4s v1, v1, v0"), 16),   # counter is a byte offset
     (("ldr q0, [x15], x3", "add.4s v1, v1, v0"), 4),     # pointer moves by an unknown amount
     (("ldr q0, [x15], #6", "add.4s v1, v1, v0"), 4),     # not a whole number of bytes per element
     (("add.4s v1, v1, v0",), 4),                          # nothing to check the counter against
+    (("ldr q0, [x15], #16", "sadalp.2d v1, v0"), 1),     # only a widening consumer: width unknown
+    (("ld3.4s { v0, v1, v2 }, [x15], #48", "add.4s v3, v0, v1"), 1),  # interleaved structures
+    (("ldr q0, [x15], #16", "ldr q2, [x16], #32", "add.4s v1, v0, v2"), 1),  # accesses disagree
 ])
 def test_work_per_iteration_rejects_untrustworthy_stride(body, step):
     with pytest.raises(WorkUnknown, match="no vectorizer remarks"):
         work_per_iteration(counted_loop(*body, step=step), "")
+
+
+def asm_loop(*body):
+    return parser.hot_loop(parser.parse_asm("\n".join(["_f:", "LBB0_1:", *body, "LBB0_9:", "ret"])))
+
+
+@pytest.mark.parametrize("body, expected", [
+    # Rotated: the test leaves the loop and the back edge is unconditional.
+    (("subs x1, x1, #1", "add x12, x12, #24", "b.eq LBB0_9", "ldr w13, [x12]", "b LBB0_1"), (1, "loop counter")),
+    (("ldr q0, [x0], #16", "add.4s v1, v1, v0", "add x8, x8, #4", "cmp x8, x2", "b.ls LBB0_1"),
+     (4, "loop counter")),
+    (("ldr q0, [x0], #16", "cmgt.4s v1, v0, v2", "cmp x0, x8", "b.lo LBB0_1"), (4, "SIMD lanes")),
+    (("ldr q0, [x0, x8]", "add.16b v0, v0, v1", "str q0, [x0, x8]", "add x8, x8, #16", "cmp x8, x2",
+      "b.lo LBB0_1"), (16, "SIMD lanes")),
+    # A pointer used as the counter counts bytes, even beside a wider array.
+    (("ldr q0, [x0]", "ldp q1, q2, [x1], #32", "add.4s v3, v0, v0", "add.2d v4, v1, v2", "add x0, x0, #16",
+      "cmp x0, x8", "b.lo LBB0_1"), (4, "SIMD lanes")),
+])
+def test_work_per_iteration_reads_other_loop_shapes(body, expected):
+    assert work_per_iteration(asm_loop(*body), "") == expected
+
+
+def test_an_unroll_remark_does_not_count_the_elements_of_a_simd_loop():
+    loop = asm_loop("ldp q0, q1, [x0], #32", "fadd.4s v2, v2, v0", "fadd.4s v3, v3, v1", "subs w9, w9, #2",
+                    "b.ne LBB0_1")
+    remark = "k.cpp:3:3: remark: unrolled loop by a factor of 2 with run-time trip count [-Rpass=loop-unroll]"
+    assert work_per_iteration(loop, remark) == (8, "SIMD lanes")

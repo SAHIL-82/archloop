@@ -3,8 +3,6 @@
 Cycles come from the Oryon cycle simulator (through `oryon.engine`), not the Apple analytical bound.
 Not validated against hardware. Runs nothing.
 """
-from types import SimpleNamespace
-
 from simulators.engine import compare as mseries
 from simulators.oryon import diagnostics, engine, regimes
 from simulators.profiles import loader
@@ -17,19 +15,6 @@ def _settings(profile_name: str, clock_mode: str, abi: str):
     return regimes.configure(loader.get_profile(profile_name), clock_mode, abi), clock_mode
 
 
-def _counter_last(loop):
-    """The loop with its closing `subs` next to `b.ne`, where the shared element counter looks for it.
-
-    Oryon's scheduler may place arithmetic between the two. Only for counting: nothing is re-timed.
-    """
-    body = list(loop.instructions)
-    flags = [n for n, i in enumerate(body) if "nzcv" in i.dst_regs]
-    if body[-1].mnemonic != "b.ne" or not flags or body[flags[-1]].mnemonic != "subs":
-        return loop
-    body.insert(-1, body.pop(flags[-1]))
-    return SimpleNamespace(instructions=body)
-
-
 def _side(source, profile, clock_mode, work, working_set_bytes, require_work=True, **options) -> dict:
     result = engine.evaluate(source, working_set_bytes=working_set_bytes, clock_mode=clock_mode, **options)
     if result["status"] != "ok":
@@ -38,7 +23,7 @@ def _side(source, profile, clock_mode, work, working_set_bytes, require_work=Tru
         source_of_work = "caller"
     else:
         try:
-            work, source_of_work = mseries.work_per_iteration(_counter_last(result["loop"]), result["remarks"])
+            work, source_of_work = mseries.work_per_iteration(result["loop"], result["remarks"])
         except mseries.WorkUnknown:
             if require_work:
                 raise

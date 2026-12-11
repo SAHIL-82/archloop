@@ -1,5 +1,6 @@
 """/api/simulator for Snapdragon X Elite. Submitted code is never executed."""
 import shutil
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -105,3 +106,14 @@ def test_apple_responses_carry_nothing_new():
     status, body = post("compare", profile_id=M3, original_cpp=SERIAL, optimized_cpp=VECTOR)
     assert status == 200, body
     assert not {"oryon", "family", "arch", "advisories", "hazards", "calibration_badge"} & set(body)
+
+
+@needs_clang
+@pytest.mark.parametrize("profile", [SDX, M3, "apple_m4_everest"])
+def test_the_benchmark_kernel_pair_is_modelled(profile):
+    root = Path(__file__).resolve().parents[2]
+    status, body = post("compare", profile_id=profile,
+                        original_cpp=(root / "engine/include/baseline_kernel.hpp").read_text(),
+                        optimized_cpp=(root / "backend/config/candidate_stub.hpp").read_text())
+    assert status == 200, body
+    assert body["speedup_range"]
