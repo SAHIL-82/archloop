@@ -25,6 +25,31 @@ export interface Advisory {
   kind: string; severity: 'warning' | 'info'; message: string; fix: string | null; cycles: number
   side?: 'before' | 'after' | 'both'
 }
+export type Side = 'before' | 'after'
+export interface OryonSettings {
+  clock_mode: 'boost_1c' | 'all_core_peak' | 'sustained_ultrabook'
+  abi: 'classic_arm64' | 'arm64ec'
+  large_pages: boolean
+}
+export interface HazardBadge {
+  code: string; title: string; severity: 'warning' | 'info'; message: string; fix: string | null; cycles: number
+  side: Side | 'both'
+}
+export interface Gauge { entries: number; peak: number }
+export interface Structures { rob: Gauge; reservation_stations: (Gauge & { name: string })[]; ldq: Gauge; stq: Gauge }
+export interface ErrorBand { regime: string; label: string; error_pct: [number, number] }
+export interface AbiReport {
+  neon_registers_available: number; neon_registers_used_in_loop: number; gprs_available: number
+  gprs_used_in_loop: number; register_tile_pressure: boolean; indirect_call_sites: number
+  icall_check_cycles_per_call_estimate: number
+}
+export interface OryonBlock {
+  label: string; clock_mode: string; clock_ghz: number; abi: string; page_size_kib: number
+  regime: string; error_budget: ErrorBand & { bands: ErrorBand[]; source: string }
+  calibration_disclosure: string[]; disclosures: { code: string; note: string }[]
+  structures: Record<Side, Structures>; hazards: HazardBadge[]
+  abi_report: Record<Side, AbiReport> | null; ns_per_iter: Record<Side, number>
+}
 export interface CompareResp {
   profile: string; mode: Mode
   speedup_range: [number, number]; speedup_band_pct: number; speedup_band_source: string
@@ -36,10 +61,13 @@ export interface CompareResp {
   memory_warnings: string[]; roofline: { before: Roofline; after: Roofline } | null
   entry: { original: string | null; optimized: string | null }
   pipelines: { before: Pipeline; after: Pipeline }
-  /** Present for x86-64 profiles only. */
-  arch?: 'x86_64'
+  /** Present for x86-64 and Snapdragon profiles; absent for Apple. */
+  arch?: 'x86_64' | 'aarch64'
   calibration_badge?: string
   advisories?: Advisory[]
+  /** Present for Snapdragon only. */
+  family?: 'snapdragon'
+  oryon?: OryonBlock
 }
 export type Mode = 'peak' | 'sustained'
 
@@ -68,5 +96,5 @@ export const simulatorApi = {
   compare: (body: {
     profile_id: string; original_cpp: string; optimized_cpp: string
     working_set_bytes: number; mode: Mode; work_per_iter?: [number, number]
-  }) => request<CompareResp>('/api/simulator/compare', body),
+  } & Partial<OryonSettings>) => request<CompareResp>('/api/simulator/compare', body),
 }

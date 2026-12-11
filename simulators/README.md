@@ -88,12 +88,19 @@ function calls are refused; loops with internal branches count every path.
 pipe `p%2`, so "SPE 5" means ports u11/u12 of one core. Stall causes are mapped onto the viewer's
 SPU wording (the real cause is in `cause`), and instruction text is in `asm`, not disassembled.
 
-## Qualcomm Oryon (stub, no predictions)
-`get_profile("snapdragon-x-elite")` (or `oryon_x1e_80_100`, `oryon-1`) returns the profile. It is
-marked `lifecycle: "stub"`: hidden from `list_profiles()` unless `include_stubs=True`, refused by
-`/api/simulator`, and refused by `engine.compare`, `predict` and `simulate_kernel`
-(`UnmodeledProcessor`). `compile_kernel` already works and cross-compiles freestanding for
-`aarch64-linux-gnu` with `-mcpu=oryon-1+fp16`.
+## Qualcomm Oryon (model estimate, unvalidated)
+`snapdragon-x-elite` (also `oryon_x1e_80_100`, `oryon-1`) is listed and selectable. `engine.compare`,
+`simulate_kernel` and `/api/simulator` hand it to `oryon/runner.py`, never to the Apple engine;
+`engine.predict` refuses it because there is no calibration. Cycles come from the Oryon cycle simulator.
+It cross-compiles freestanding for `aarch64-linux-gnu` with `-mcpu=oryon-1+fp16`.
+
+- Request settings (Snapdragon only): `clock_mode` (`boost_1c`, `all_core_peak`,
+  `sustained_ultrabook`), `abi` (`classic_arm64`, `arm64ec`), `large_pages`, `layout`
+  (`staggered`, `aligned_16k`). Without `clock_mode`, `mode` selects boost or sustained.
+- Results add an `oryon` block: hazard badges (`diagnostics.py`), structure peaks, the error-budget
+  regime and the calibration disclosure. The speedup range uses the upper edge of that regime's band.
+  The bands are estimates, not measurements.
+- A 64 MiB working set takes tens of seconds per kernel: the cache replay is not optimized.
 
 - Phase 2: `oryon/decode.py` (macro-fusion, rename elimination), `branch.py` (BTB, TAGE, indirect,
   return stack), `ifu.py` (fetch windows, L1I, ITLB) and `reu.py`, which drives the shared
@@ -108,8 +115,7 @@ marked `lifecycle: "stub"`: hidden from `list_profiles()` unless `include_stubs=
 - `python3 -m simulators.oryon.scripts.mca_side_by_side` compares microkernels with `llvm-mca`.
 - Phase 4: `oryon/memory.py` (L1D with conflict-miss detection, inclusive L2, victim SLC, DRAM, TLBs,
   store forwarding), `traces.py`, `roofline.py` and `regimes.py` (clock modes, ARM64EC, coherence
-  warnings). `oryon.engine.evaluate(source, working_set_bytes=...)` is the internal end-to-end entry
-  point. Addresses are synthesized or supplied; array placement is the `layout` argument. Nothing is
+  warnings). `oryon.engine.evaluate(source, working_set_bytes=...)` studies one kernel end to end. Addresses are synthesized or supplied; array placement is the `layout` argument. Nothing is
   validated against hardware.
 - `oryon/data/llvm/` holds LLVM's `AArch64SchedOryon.td` (tag and hash in `SOURCE.json`).
 - `python3 -I simulators/oryon/scripts/extract_oryon_sched.py --td simulators/oryon/data/llvm/AArch64SchedOryon.td --out simulators/oryon/data/sched`

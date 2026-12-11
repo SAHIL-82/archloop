@@ -1,7 +1,6 @@
 """Oryon phase 4: caches, store forwarding, TLB, roofline and runtime regimes."""
 import pytest
 
-from simulators.engine import compare
 from simulators.frontend import compiler_driver as driver
 from simulators.oryon import engine, memory, reu, roofline, traces
 from simulators.profiles import loader
@@ -257,7 +256,5 @@ def test_without_addresses_the_core_study_is_unchanged():
     assert result["unmodeled"] == reu.UNMODELED
 
 
-def test_oryon_is_still_hidden_and_refused(oryon):
-    assert oryon["id"] not in loader.list_profiles()
-    with pytest.raises(compare.UnmodeledProcessor):
-        compare.profile_at(oryon["id"])
+def test_oryon_is_listed(oryon):
+    assert oryon["id"] in loader.list_profiles()

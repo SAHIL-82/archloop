@@ -95,5 +95,5 @@ def pointer_chasing(loop) -> bool:
     loaded = {r for i in instructions if i.is_load for r in i.dst_regs if r != i.writeback_reg}
     for i in instructions:  # one pass of integer propagation, e.g. `add x2, x1, x0` then `ldr .., [x2]`
         if not i.is_load and loaded & set(i.src_regs):
-            loaded |= {r for r in i.dst_regs if r.startswith("x")}
+            loaded |= {r for r in i.dst_regs if r.startswith("x") and r != i.writeback_reg}
     return any(i.is_load and loaded & set(i.address_regs) for i in instructions)

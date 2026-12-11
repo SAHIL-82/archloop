@@ -5,12 +5,12 @@
   "family": "snapdragon",
   "core_name": "Oryon (Snapdragon X Elite X1E-80-100)",
   "calibration_status": "estimated",
-  "lifecycle": "stub",
+  "lifecycle": "active",
   "aliases": [
     "snapdragon-x-elite"
   ],
   "notes": [
-    "Phase 1 stub: no engine models this core yet and none of these numbers is a prediction.",
+    "Model estimate: simulated by simulators/oryon from specifications, LLVM's schedule and the estimates tagged below. Nothing here is validated on hardware.",
     "Provenance `spec` = supplied as published baseline metadata; not measured on hardware here.",
     "Frontend widths are 8; LLVM's model uses IssueWidth 14 and MicroOpBufferSize 376 (see oryon_ext.llvm).",
     "instruction_classes come from LLVM's AArch64SchedOryon.td (data/sched/oryon_1.json), not hardware.",
@@ -828,7 +828,8 @@
     "/memory/hierarchy/slc_ways": "estimate",
     "/memory/hierarchy/slc_bytes_per_cycle": "estimate",
     "/memory/hierarchy/page_cross_penalty": "estimate",
-    "/oryon_ext/regimes/arm64ec/icall_check_cycles": "estimate"
+    "/oryon_ext/regimes/arm64ec/icall_check_cycles": "estimate",
+    "/oryon_ext/error_budget": "estimate"
   },
   "oryon_ext": {
     "sku": "X1E-80-100",
@@ -1075,6 +1076,46 @@
           130
         ]
       }
-    }
+    },
+    "error_budget": [
+      {
+        "regime": "l1_compute",
+        "label": "L1-resident compute loops",
+        "error_pct": [
+          5,
+          15
+        ]
+      },
+      {
+        "regime": "l2_tiled",
+        "label": "L2-tiled matrix kernels (96 KB to 12 MB)",
+        "error_pct": [
+          15,
+          20
+        ]
+      },
+      {
+        "regime": "dram_irregular",
+        "label": "Irregular DRAM / pointer chasing (over 12 MB)",
+        "error_pct": [
+          20,
+          30
+        ]
+      },
+      {
+        "regime": "multicore_sustained",
+        "label": "Multi-cluster or sustained all-core",
+        "error_pct": [
+          25,
+          35
+        ]
+      }
+    ],
+    "calibration_disclosure": [
+      "WriteAtomic timing is our estimate: LLVM marks it unsupported.",
+      "SDOT and SMMLA use LLVM's Oryon values, which we have not measured.",
+      "The 0x8154 correlation/replay prefetcher is not modelled.",
+      "All figures are pending validation with wperf on live hardware."
+    ]
   }
 }

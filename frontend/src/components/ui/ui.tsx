@@ -68,3 +68,35 @@ export function ErrorBanner({ info, onDismiss, tone = 'bad' }: { info: BannerInf
     </div>
   )
 }
+
+export function Toggle<T extends string | number>({ label, value, options, onChange }: {
+  label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="eyebrow mb-1.5">{label}</legend>
+      <div className="flex flex-wrap gap-1">
+        {options.map((o) => (
+          <button key={o.value} type="button" aria-pressed={o.value === value}
+            className={`btn btn-sm ${o.value === value ? 'btn-primary' : 'btn-secondary'}`} onClick={() => onChange(o.value)}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+export function Bar({ label, value, max, text, textWidth = 'w-12' }: {
+  label: string; value: number; max: number; text: string; textWidth?: string
+}) {
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <span className="w-36 shrink-0 truncate font-mono text-body" title={label}>{label}</span>
+      <span className="h-2 flex-1 overflow-hidden rounded-full bg-ink/10">
+        <span className="block h-full rounded-full bg-accent" style={{ width: `${max ? Math.min(100, (100 * value) / max) : 0}%` }} />
+      </span>
+      <Mono className={`${textWidth} shrink-0 text-right text-ink`}>{text}</Mono>
+    </div>
+  )
+}

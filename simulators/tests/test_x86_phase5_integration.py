@@ -59,14 +59,15 @@ def post(endpoint, **body):
     return response.status_code, response.json()
 
 
-def test_profiles_list_all_eight_with_provenance():
+def test_profiles_list_every_processor_with_provenance():
     body = client.get("/api/simulator/profiles").json()
-    assert [f["name"] for f in body["families"]] == ["Apple Silicon", "Intel / AMD x86-64", "Reference"]
-    assert body["coming_soon"] == ["Snapdragon X Elite", "Mobile ARM"]
+    assert [f["name"] for f in body["families"]] == ["Apple Silicon", "Intel / AMD x86-64", "Snapdragon X Elite",
+                                                     "Reference"]
+    assert body["coming_soon"] == ["Mobile ARM"]
     families = {f["name"]: f["profiles"] for f in body["families"]}
     assert [p["id"] for p in families["Apple Silicon"]] == APPLE
     assert [p["id"] for p in families["Intel / AMD x86-64"]] == X86
-    assert sum(len(v) for v in families.values()) == 8
+    assert sum(len(v) for v in families.values()) == 9
     for p in families["Intel / AMD x86-64"]:
         assert (p["isa"], p["arch_group"], p["calibration_status"]) == ("x86_64", "x86_64", "estimated")
         assert p["calibration"] is None and "uncalibrated" in p["provenance"]

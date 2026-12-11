@@ -15,7 +15,9 @@
     "frontend",
     "backend",
     "memory",
-    "regimes"
+    "regimes",
+    "error_budget",
+    "calibration_disclosure"
   ],
   "properties": {
     "sku": {
@@ -646,6 +648,49 @@
             }
           }
         }
+      }
+    },
+    "error_budget": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "regime",
+          "label",
+          "error_pct"
+        ],
+        "properties": {
+          "regime": {
+            "enum": [
+              "l1_compute",
+              "l2_tiled",
+              "dram_irregular",
+              "multicore_sustained"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "error_pct": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "calibration_disclosure": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
       }
     }
   }

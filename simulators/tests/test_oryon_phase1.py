@@ -1,4 +1,4 @@
-"""Oryon phase 1: profile stub, registry, ingested LLVM schedule and cross-compilation."""
+"""Oryon phase 1: profile, registry, ingested LLVM schedule and cross-compilation."""
 import hashlib
 import json
 import re
@@ -62,16 +62,16 @@ def test_registry_resolves_every_name(name):
     assert profile_loader.get_profile(name)["id"] == PID
 
 
-def test_stub_is_listed_only_on_request():
-    assert PID not in loader.list_profiles()
-    assert set(loader.list_profiles(include_stubs=True)) - set(loader.list_profiles()) == {PID}
+def test_active_profile_is_listed():
+    assert PID in loader.list_profiles()
+    assert loader.list_profiles(include_stubs=True) == loader.list_profiles()
 
 
 def test_profile_metadata():
     p = loader.get_profile("snapdragon-x-elite")
     ext, memory = p["oryon_ext"], p["memory"]
     profile_loader.validate_profile(p)
-    assert (p["family"], p["lifecycle"], p["calibration_status"]) == ("snapdragon", "stub", "estimated")
+    assert (p["family"], p["lifecycle"], p["calibration_status"]) == ("snapdragon", "active", "estimated")
     assert ext["sku"] == "X1E-80-100"
     assert ext["topology"] == {"cores": 12, "clusters": 3, "cores_per_cluster": 4, "efficiency_cores": 0,
                                "smt": False}
@@ -104,14 +104,15 @@ def test_broken_profiles_are_rejected(break_it):
         profile_loader.validate_profile(profile)
 
 
-@pytest.mark.parametrize("call", [
-    lambda: compare.compare(DOT, DOT, "snapdragon-x-elite"),
-    lambda: compare.predict(DOT, PID),
-    lambda: compare.simulate_kernel(DOT, "oryon-1"),
-], ids=["compare", "predict", "simulate_kernel"])
-def test_shared_engine_refuses_the_stub(call):
-    with pytest.raises(compare.UnmodeledProcessor, match="stub"):
-        call()
+@needs_oryon_clang
+def test_shared_engine_routes_to_oryon():
+    assert compare.compare(DOT, DOT, "snapdragon-x-elite")["oryon"]["clock_ghz"] == 4.0
+    assert compare.simulate_kernel(DOT, "oryon-1")["profile"] == PID
+
+
+def test_oryon_has_no_calibration_path():
+    with pytest.raises(compare.UnmodeledProcessor, match="calibration"):
+        compare.predict(DOT, PID)
 
 
 # ---- ingested schedule ------------------------------------------------------

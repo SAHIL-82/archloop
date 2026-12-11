@@ -1,7 +1,7 @@
 """Oryon phase 3: the 16-port back end, reservation stations, load/store queues and instruction timings."""
 import pytest
 
-from simulators.engine import compare, model, ooo_sim
+from simulators.engine import model, ooo_sim
 from simulators.frontend import aarch64_parser as parser
 from simulators.frontend import compiler_driver as driver
 from simulators.oryon import decode, reu, schedule
@@ -311,7 +311,5 @@ def test_no_backend_leaves_other_processors_unchanged():
     assert not {"LDQ_FULL", "STQ_FULL", "ISSUE_WIDTH"} & set(result.stalls)
 
 
-def test_oryon_is_still_hidden_and_refused(oryon):
-    assert oryon["id"] not in loader.list_profiles()
-    with pytest.raises(compare.UnmodeledProcessor):
-        compare.profile_at(oryon["id"])
+def test_oryon_is_listed(oryon):
+    assert oryon["id"] in loader.list_profiles()

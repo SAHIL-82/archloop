@@ -20,6 +20,7 @@ from simulators.calibration import report as calibration_report  # noqa: E402
 from simulators.engine import compare as sim  # noqa: E402
 from simulators.engine.trace_gen import TraceUnknown  # noqa: E402
 from simulators.frontend.compiler_driver import CompileError  # noqa: E402
+from simulators.oryon import regimes as oryon_regimes, runner as oryon_sim  # noqa: E402
 from simulators.profiles.loader import get_profile, list_profiles  # noqa: E402
 from simulators.x86 import runner as x86_sim  # noqa: E402
 
@@ -34,15 +35,26 @@ TYPES_INCLUDE = '#include "telemetry_types.hpp"'
 X86_LABEL = "Intel / AMD x86-64"
 FAMILY_LABELS = {"apple_silicon": "Apple Silicon", "intel_x86": X86_LABEL, "amd_x86": X86_LABEL,
                  "snapdragon": "Snapdragon X Elite", "arm_mobile": "Mobile ARM"}
-FAMILY_ORDER = ("Apple Silicon", X86_LABEL)
-PLANNED = ("Snapdragon X Elite", "Mobile ARM")
+FAMILY_ORDER = ("Apple Silicon", X86_LABEL, "Snapdragon X Elite")
+PLANNED = ("Mobile ARM",)
 X86_BADGE = "Model Estimate — Uncalibrated"
 X86_PROVENANCE = "Model estimate — uncalibrated (public specifications and uops.info tables)"
+ORYON_BADGE = "Model Estimate — Unvalidated"
+ORYON_PROVENANCE = "Model estimate — unvalidated (public specifications, LLVM schedule and tagged estimates)"
+ORYON_LAYOUTS = ("staggered", "aligned_16k")
 
 _busy = threading.Lock()  # one simulation at a time: they are CPU bound
 
 
-class RunReq(BaseModel):
+class OryonOptions(BaseModel):
+    """Snapdragon only; any non-default value with another processor is rejected."""
+    clock_mode: str | None = None  # otherwise taken from `mode`
+    abi: str = "classic_arm64"
+    large_pages: bool = False
+    layout: str = "staggered"
+
+
+class RunReq(OryonOptions):
     profile_id: str
     cpp_code: str
     working_set_bytes: int | None = None
@@ -50,7 +62,7 @@ class RunReq(BaseModel):
     work_per_iter: int | None = None
 
 
-class CompareReq(BaseModel):
+class CompareReq(OryonOptions):
     profile_id: str
     original_cpp: str
     optimized_cpp: str
@@ -151,14 +163,38 @@ def _is_x86(profile: dict) -> bool:
     return profile["isa"]["arch"] == "x86_64"
 
 
+def _is_oryon(profile: dict) -> bool:
+    return profile["family"] == "snapdragon"
+
+
 def _engine(profile: dict):
     """The module whose `simulate_kernel` and `compare` model this processor."""
+    if _is_oryon(profile):
+        return oryon_sim
     return x86_sim if _is_x86(profile) else sim
+
+
+def _oryon_arguments(req: OryonOptions, profile: dict, mode: str) -> dict:
+    """The clock and, for Snapdragon, the regime arguments of the engine call."""
+    if not _is_oryon(profile):
+        defaults = OryonOptions()
+        extra = [name for name in OryonOptions.model_fields if getattr(req, name) != getattr(defaults, name)]
+        if extra:
+            raise Rejected(f"{', '.join(extra)}: only Snapdragon X Elite takes these settings")
+        return {"clock_mode": mode}
+    for name, value, allowed in (("clock_mode", req.clock_mode, (None, *oryon_regimes.CLOCK_MODES)),
+                                 ("abi", req.abi, oryon_regimes.ABIS), ("layout", req.layout, ORYON_LAYOUTS)):
+        if value not in allowed:
+            raise Rejected(f"{name} must be one of {', '.join(filter(None, allowed))}")
+    return {"clock_mode": req.clock_mode or mode, "abi": req.abi, "large_pages": req.large_pages,
+            "layout": req.layout}
 
 
 def _provenance(profile: dict, calibration) -> str:
     if _is_x86(profile):
         return X86_PROVENANCE
+    if _is_oryon(profile):
+        return ORYON_PROVENANCE
     if calibration:
         return f"Measured on {calibration['host']}"
     return "No hardware measurements exist for this processor"
@@ -224,10 +260,13 @@ def run(req: RunReq):
     def action():
         work = None if req.work_per_iter is None else [req.work_per_iter]
         profile = _check_request(req.profile_id, req.working_set_bytes, req.mode, work)
+        settings = _oryon_arguments(req, profile, req.mode)
         source, entry = prepare(req.cpp_code)
         view = _engine(profile).simulate_kernel(source, req.profile_id, work=req.work_per_iter,
-                                                working_set_bytes=req.working_set_bytes, clock_mode=req.mode)
+                                                working_set_bytes=req.working_set_bytes, **settings)
         extra = {"arch": "x86_64", "calibration_badge": X86_BADGE} if _is_x86(profile) else {}
+        if _is_oryon(profile):
+            extra = {"arch": "aarch64", "family": "snapdragon", "calibration_badge": ORYON_BADGE}
         return {**view, "entry": entry, **extra}
 
     return _guarded(action)
@@ -239,17 +278,22 @@ def compare(req: CompareReq):
         if req.work_per_iter is not None and len(req.work_per_iter) != 2:
             raise Rejected("work_per_iter must be [original, optimized]")
         profile = _check_request(req.profile_id, req.working_set_bytes, req.mode, req.work_per_iter)
+        settings = _oryon_arguments(req, profile, req.mode)
         original, original_entry = prepare(req.original_cpp)
         optimized, optimized_entry = prepare(req.optimized_cpp)
         result = _engine(profile).compare(
-            original, optimized, req.profile_id, working_set_bytes=req.working_set_bytes, clock_mode=req.mode,
-            work_per_iter=tuple(req.work_per_iter) if req.work_per_iter else None)
+            original, optimized, req.profile_id, working_set_bytes=req.working_set_bytes,
+            work_per_iter=tuple(req.work_per_iter) if req.work_per_iter else None, **settings)
         card = result["verification_card"]
         extra = {"trace": result["trace"]} if req.include_trace else {}
         if _is_x86(profile):
             extra.update(arch="x86_64", calibration_badge=X86_BADGE, advisories=result["advisories"],
                          hazards={"before": result["original"]["hazards"], "after": result["optimized"]["hazards"]},
                          cache={"before": result["original"]["cache"], "after": result["optimized"]["cache"]})
+        if _is_oryon(profile):
+            extra.update(arch="aarch64", family="snapdragon", calibration_badge=ORYON_BADGE,
+                         advisories=result["advisories"], oryon=result["oryon"],
+                         hazards={"before": result["original"]["hazards"], "after": result["optimized"]["hazards"]})
         return {
             "profile": result["profile"], "mode": req.mode,
             "speedup_range": card["predicted_speedup_range"],

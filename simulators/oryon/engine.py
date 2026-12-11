@@ -1,14 +1,15 @@
-"""Internal end-to-end entry point for Oryon: C++ (or assembly) to a core and memory study.
+"""One Oryon kernel, end to end: C++ (or assembly) to a core and memory study.
 
-Not wired into `engine.compare` or the public API, and not validated against hardware. Runs nothing.
+`oryon.runner` builds the public `simulate_kernel` and `compare` results on this. Not validated against
+hardware. Runs nothing.
 """
-from simulators.engine import model, trace_gen
+from simulators.engine import compare, model, trace_gen
 from simulators.frontend import aarch64_parser, compiler_driver
 from simulators.oryon import decode, memory, regimes, reu, roofline, traces
 from simulators.oryon.backend import OryonBackEnd
 from simulators.profiles import loader
 
-LABEL = "Unvalidated Oryon study, not a prediction"
+LABEL = "Model estimate, not validated on hardware"
 PREFETCHER_NOTE = {
     "code": "ORYON_0x8154_PREFETCHER_UNMODELED",
     "uncertainty": "high",
@@ -29,8 +30,10 @@ def evaluate(source: str = None, working_set_bytes: int = None, clock_mode: str 
     profile = regimes.configure(loader.get_profile("snapdragon-x-elite"), clock_mode, abi)
     if (source is None) == (asm is None):
         raise ValueError("give exactly one of source and asm")
+    remarks, warnings = "", []
     if asm is None:
-        asm = compiler_driver.compile_kernel(source, profile).asm
+        compiled = compiler_driver.compile_kernel(source, profile, extra_flags=compare.REMARK_FLAGS)
+        asm, remarks, warnings = compiled.asm, compiled.stderr, compiled.warnings
     blocks = decode.parse(asm, profile)
     loop = aarch64_parser.hot_loop(blocks)
     if loop is None:
@@ -43,6 +46,7 @@ def evaluate(source: str = None, working_set_bytes: int = None, clock_mode: str 
         "abi_report": regimes.arm64ec_report(blocks, loop, profile) if abi == "arm64ec" else None,
         "coherence_warnings": regimes.coherence_warnings(source, loop, profile),
         "hazards": [], "advisories": [], "disclosures": [],
+        "loop": loop, "remarks": remarks, "compiler_warnings": warnings,
     }
     try:
         oracle = None
@@ -75,4 +79,5 @@ def evaluate(source: str = None, working_set_bytes: int = None, clock_mode: str 
         **result, "study": study.label, "cycles_per_iter": sim.cycles_per_iter,
         "ns_per_iter": round(sim.cycles_per_iter / ghz, 4), "ipc": sim.ipc, "roofline": operating,
         "memory_per_iter": stats, "stalls": sim.stalls, "unmodeled": sim.unmodeled, "sim": sim,
+        "peak_occupancy": dict(study.back_end.peak),
     }
