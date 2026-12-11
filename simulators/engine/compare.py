@@ -37,6 +37,103 @@ def _counter_step(loop):
     return int(ops[2][1:], 0) if len(ops) == 3 and ops[0] == ops[1] and ops[2].startswith("#") else None
 
 
+def _immediate_add(ins, reg=None):
+    """(source register, k) for `add rd, rs, #k` (rs == reg if given), else None."""
+    ops = ins.operands
+    if ins.mnemonic not in ("add", "adds") or len(ops) != 3 or not re.fullmatch(r"#\d+", ops[2]):
+        return None
+    if reg and ins.src_regs != [reg]:
+        return None
+    return (ins.src_regs[0], int(ops[2][1:])) if len(ins.src_regs) == 1 else None
+
+
+def _compared_counter(loop):
+    """(register, k) for a loop closed by `cmp` + conditional branch on a counter stepped by k."""
+    body = loop.instructions
+    if len(body) < 3 or body[-1].mnemonic not in ("b.ne", "b.lo", "b.cc", "b.lt"):
+        return None
+    flags = [n for n, i in enumerate(body) if "nzcv" in i.dst_regs]
+    if not flags or body[flags[-1]].mnemonic != "cmp":
+        return None
+    found = set()
+    for reg in body[flags[-1]].src_regs:
+        writes = [(n, i) for n, i in enumerate(body[:flags[-1]]) if reg in i.dst_regs]
+        if not writes:
+            continue  # the loop-invariant limit
+        step = _immediate_add(writes[-1][1])
+        if not step:
+            return None
+        counter = step[0]  # `reg` is the counter itself, or counter + constant
+        updates = [i for i in body if counter in i.dst_regs]
+        if len(updates) != 1 or not (own := _immediate_add(updates[0], counter)):
+            return None
+        found.add((counter, own[1]))
+    return found.pop() if len(found) == 1 else None
+
+
+def _address_advances(loop, counter, step):
+    """Bytes each load/store address moves per iteration, or None if any movement is unclear."""
+    def advance(reg):
+        if reg == counter:
+            return step
+        total = 0
+        for ins in (i for i in loop.instructions if reg in i.dst_regs):
+            if ins.writeback_reg == reg and re.fullmatch(r"#\d+", ins.operands[-1]):
+                total += int(ins.operands[-1][1:])
+            elif own := _immediate_add(ins, reg):
+                total += own[1]
+            else:
+                return None
+        return total
+
+    moves = []
+    for ins in (i for i in loop.instructions if i.is_load or i.is_store):
+        if not ins.address_regs:
+            return None
+        base = advance(ins.address_regs[0])
+        if base is None:
+            return None
+        if len(ins.address_regs) > 1:
+            index = advance(ins.address_regs[1])
+            shift = re.search(r"(?:lsl|[su]xt[wx]) #(\d+)\]", ", ".join(ins.operands))
+            if index is None:
+                return None
+            base += index << (int(shift[1]) if shift else 0)
+        if base:
+            moves.append(base)
+    return moves
+
+
+def _induction_stride(loop):
+    """Elements per iteration read from the loop counter, or None if that cannot be trusted.
+
+    Without vector instructions a `subs`-closed counter is taken as is. Otherwise the counter
+    may count vectors or bytes rather than elements, so every advancing address must move by a
+    whole number of bytes per counted step; with SIMD, by less than one 16 byte register.
+    """
+    vector = any(i.arrangement for i in loop.instructions)
+    step = _counter_step(loop)
+    if step is not None and not vector:
+        return step
+    if step is not None:
+        counter = loop.instructions[-2].dst_regs[0]
+    elif found := _compared_counter(loop):
+        counter, step = found
+    else:
+        return None
+    moves = _address_advances(loop, counter, step)
+    if step < 2 or not moves:
+        return None
+    for moved in moves:
+        if moved % step or (vector and moved // step >= 16):
+            return None
+    # A counter stepping by the access size with 1 byte per step is a byte offset.
+    widest = max(i.access_bytes for i in loop.instructions if i.is_load or i.is_store)
+    if widest > 1 and all(moved == step for moved in moves):
+        return None
+    return step
+
+
 def work_per_iteration(loop, remarks: str):
     """(elements per hot-loop iteration, where the number came from). Raises rather than guess."""
     factors = {}  # source location -> {"vector": n, "unroll": n}
@@ -59,9 +156,8 @@ def work_per_iteration(loop, remarks: str):
         if step is not None and step != work:
             raise WorkUnknown(f"compiler remarks imply {work} elements but the loop counter steps by {step}")
         return work, "compiler remarks"
-    vector = any(i.arrangement for i in loop.instructions)
-    if step is not None and not vector:
-        return step, "loop counter"
+    if stride := _induction_stride(loop):
+        return stride, "loop counter"
     raise WorkUnknown("no vectorizer remarks (hand-written SIMD or unusual loop shape)")
 
 
