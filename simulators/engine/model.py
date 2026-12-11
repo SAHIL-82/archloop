@@ -96,13 +96,15 @@ def build_uops(instructions: list, profile: dict) -> list:
         writeback = first.writeback_reg
         if writeback:
             dsts.remove(writeback)
+        # The half that touches memory; in Oryon's ADRP+LDR it is the second one.
+        memory = next((i for i in pair if i.is_load or i.is_store), first)
         uops.append(Uop(
             index=len(uops), instructions=pair, pc=4 * k, klass=last.instruction_class, ports=ports,
             port_cycles=port_cycles, latency=latency, eliminated=eliminated,
             srcs=list(dict.fromkeys(srcs)), dsts=dsts,
-            is_load=first.is_load, is_store=first.is_store, is_branch=any(i.is_branch for i in pair),
-            read_bytes=first.access_bytes if first.is_load else 0,
-            write_bytes=first.access_bytes if first.is_store else 0,
+            is_load=memory.is_load, is_store=memory.is_store, is_branch=any(i.is_branch for i in pair),
+            read_bytes=memory.access_bytes if memory.is_load else 0,
+            write_bytes=memory.access_bytes if memory.is_store else 0,
         ))
         if writeback:
             alu = profile["instruction_classes"]["int_alu"]

@@ -88,13 +88,18 @@ function calls are refused; loops with internal branches count every path.
 pipe `p%2`, so "SPE 5" means ports u11/u12 of one core. Stall causes are mapped onto the viewer's
 SPU wording (the real cause is in `cause`), and instruction text is in `asm`, not disassembled.
 
-## Qualcomm Oryon (Phase 1: stub, no predictions)
+## Qualcomm Oryon (stub, no predictions)
 `get_profile("snapdragon-x-elite")` (or `oryon_x1e_80_100`, `oryon-1`) returns the profile. It is
 marked `lifecycle: "stub"`: hidden from `list_profiles()` unless `include_stubs=True`, refused by
 `/api/simulator`, and refused by `engine.compare`, `predict` and `simulate_kernel`
 (`UnmodeledProcessor`). `compile_kernel` already works and cross-compiles freestanding for
 `aarch64-linux-gnu` with `-mcpu=oryon-1+fp16`.
 
+- Phase 2: `oryon/decode.py` (macro-fusion, rename elimination), `branch.py` (BTB, TAGE, indirect,
+  return stack), `ifu.py` (fetch windows, L1I, ITLB) and `reu.py`, which drives the shared
+  out-of-order core through them: `reu.simulate_loop(hot_loop(decode.parse(asm, profile)), profile)`.
+  It is a front-end/rename study, not a prediction. The predictor hash functions, tag widths and
+  indirect predictor layout are this model's own estimates.
 - `oryon/data/llvm/` holds LLVM's `AArch64SchedOryon.td` (tag and hash in `SOURCE.json`).
 - `python3 -I simulators/oryon/scripts/extract_oryon_sched.py --td simulators/oryon/data/llvm/AArch64SchedOryon.td --out simulators/oryon/data/sched`
   regenerates `data/sched/oryon_1.json`.

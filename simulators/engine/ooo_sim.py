@@ -163,10 +163,13 @@ class _Resources:
         return group if group and group.cycle == cycle else None
 
 
-def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=None) -> SimResult:
+def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=None,
+             fetch_gate=None) -> SimResult:
     """`loop` is a parser Loop or a list of Instructions. Steady state is measured over iterations N/2..N.
 
     trace: addresses for store-to-load forwarding; taken from the oracle when it has one.
+    fetch_gate(index, cycle, dyns) -> bool: a front-end model; False holds dyns[index] back this cycle.
+    It is asked last, so True means the uop is fetched. Without one the front end never stalls.
     """
     oracle = oracle or IdealL1Oracle()
     trace = trace or getattr(oracle, "trace", None)
@@ -318,7 +321,8 @@ def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=Non
         # ---- fetch -------------------------------------------------------------
         room = frontend["fetch_width"]
         while (next_fetch < len(dyns) and len(fetch_queue) < 2 * frontend["dispatch_width"]
-               and room >= len(dyns[next_fetch].uop.instructions) * dyns[next_fetch].uop.slots):
+               and room >= len(dyns[next_fetch].uop.instructions) * dyns[next_fetch].uop.slots
+               and (fetch_gate is None or fetch_gate(next_fetch, cycle, dyns))):
             dyn = dyns[next_fetch]
             room -= len(dyn.uop.instructions) * dyn.uop.slots
             emit("fetch", "fetch", dyn)

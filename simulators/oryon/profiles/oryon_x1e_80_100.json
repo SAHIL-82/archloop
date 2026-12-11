@@ -13,9 +13,11 @@
     "Phase 1 stub: no engine models this core yet and none of these numbers is a prediction.",
     "Provenance `spec` = supplied as published baseline metadata; not measured on hardware here.",
     "Frontend widths are 8; LLVM's model uses IssueWidth 14 and MicroOpBufferSize 376 (see oryon_ext.llvm).",
-    "fetch_width, TLB entries, load-to-use and LSU byte rates are placeholders for Phases 2-4.",
     "instruction_classes come from LLVM's AArch64SchedOryon.td (data/sched/oryon_1.json), not hardware.",
-    "No SVE, SVE2, SME, SME2 or MTE: never build with -march=armv9-a."
+    "No SVE, SVE2, SME, SME2 or MTE: never build with -march=armv9-a.",
+    "TLB entries (data side), load-to-use and LSU byte rates are placeholders for Phases 3-4.",
+    "Branch history and TAGE geometry: Chen et al., arXiv:2411.13900 (1-bit shift per taken branch; the paper marks the table 5-6 index bits low-confidence).",
+    "TAGE hashes, tag/counter widths, base predictor and indirect predictor layout are estimates."
   ],
   "isa": {
     "arch": "aarch64",
@@ -72,9 +74,87 @@
     "fetch_width": 16,
     "decode_width": 8,
     "dispatch_width": 8,
-    "macro_fusion_rules": [],
-    "rename_elimination_rules": [],
-    "non_idioms": []
+    "macro_fusion_rules": [
+      {
+        "first": [
+          "adrp"
+        ],
+        "second": [
+          "add"
+        ],
+        "condition": "same_register"
+      },
+      {
+        "first": [
+          "adrp",
+          "adr"
+        ],
+        "second": [
+          "ldr",
+          "ldrb",
+          "ldrh",
+          "ldrsb",
+          "ldrsh",
+          "ldrsw",
+          "str",
+          "strb",
+          "strh"
+        ],
+        "condition": "same_register"
+      },
+      {
+        "first": [
+          "aese",
+          "aesd"
+        ],
+        "second": [
+          "aesmc",
+          "aesimc"
+        ],
+        "condition": "same_register"
+      },
+      {
+        "first": [
+          "aese",
+          "aesd",
+          "pmull",
+          "pmull2"
+        ],
+        "second": [
+          "eor"
+        ],
+        "condition": "same_register"
+      }
+    ],
+    "rename_elimination_rules": [
+      {
+        "pattern": "mov x, x",
+        "kind": "move_elim",
+        "width_bits": 64
+      },
+      {
+        "pattern": "mov v.16b, v.16b",
+        "kind": "move_elim",
+        "width_bits": 128
+      },
+      {
+        "pattern": "nop",
+        "kind": "nop",
+        "width_bits": null
+      },
+      {
+        "pattern": "b label",
+        "kind": "branch",
+        "width_bits": null
+      }
+    ],
+    "non_idioms": [
+      "mov x, #0",
+      "movi v.16b, #0",
+      "eor x, x, x",
+      "sub x, x, x",
+      "eor v.16b, v.16b, v.16b"
+    ]
   },
   "ooo": {
     "rob_model": "flat",
@@ -82,12 +162,12 @@
     "rename_retire_entries": null,
     "rob_entries_estimate": null,
     "rob_entries": 680,
-    "prf_int_64": null,
+    "prf_int_64": 400,
     "prf_int_32_packed": null,
-    "prf_fp_vec": null,
-    "prf_flags": null,
+    "prf_fp_vec": 400,
+    "prf_flags": 124,
     "mispredict_penalty_cycles": 13,
-    "retire_groups_per_cycle": null,
+    "retire_groups_per_cycle": 8,
     "retire_renames_per_cycle": 8,
     "coalesced_group_max_uops": null,
     "load_queue": null,
@@ -696,11 +776,27 @@
     "/ooo/mispredict_penalty_cycles": "derived",
     "/ports": "derived",
     "/clock/sustained_thermal_factor": "derived",
-    "/frontend/fetch_width": "estimate",
     "/memory/l1_dtlb_entries": "estimate",
     "/memory/l2_tlb_entries": "estimate",
     "/memory/lsu": "estimate",
-    "/memory/load_to_use_cycles": "estimate"
+    "/memory/load_to_use_cycles": "estimate",
+    "/frontend/fetch_width": "spec",
+    "/frontend/macro_fusion_rules": "derived",
+    "/frontend/rename_elimination_rules": "spec",
+    "/ooo/prf_int_64": "spec",
+    "/ooo/prf_fp_vec": "spec",
+    "/ooo/prf_flags": "spec",
+    "/ooo/retire_groups_per_cycle": "spec",
+    "/oryon_ext/frontend/fetch": "spec",
+    "/oryon_ext/frontend/fetch/l1i_miss_line_cycles": "derived",
+    "/oryon_ext/frontend/btb": "spec",
+    "/oryon_ext/frontend/phr": "derived",
+    "/oryon_ext/frontend/tage/tables": "derived",
+    "/oryon_ext/frontend/tage/tag_bits": "estimate",
+    "/oryon_ext/frontend/tage/counter_bits": "estimate",
+    "/oryon_ext/frontend/tage/base_entries": "estimate",
+    "/oryon_ext/frontend/indirect": "estimate",
+    "/oryon_ext/frontend/ras_entries": "spec"
   },
   "oryon_ext": {
     "sku": "X1E-80-100",
@@ -765,6 +861,76 @@
         "ORYONLD": 64,
         "ORYONST": 64
       }
+    },
+    "frontend": {
+      "fetch": {
+        "window_instructions": 16,
+        "page_bytes": 4096,
+        "page_split_cycles": 2,
+        "l1i_sets": 512,
+        "l1i_ways": 6,
+        "l1i_miss_line_cycles": 8,
+        "itlb_entries": 256,
+        "itlb_ways": 8
+      },
+      "btb": {
+        "entries": 2048,
+        "ways": 2,
+        "decode_redirect_cycles": 2
+      },
+      "phr": {
+        "phrt_bits": 100,
+        "phrb_bits": 32,
+        "shift": 1
+      },
+      "tage": {
+        "tables": [
+          {
+            "ways": 4,
+            "index_bits": 10,
+            "phrt_bits": 100,
+            "phrb_bits": 32
+          },
+          {
+            "ways": 4,
+            "index_bits": 10,
+            "phrt_bits": 52,
+            "phrb_bits": 32
+          },
+          {
+            "ways": 4,
+            "index_bits": 10,
+            "phrt_bits": 27,
+            "phrb_bits": 27
+          },
+          {
+            "ways": 4,
+            "index_bits": 11,
+            "phrt_bits": 14,
+            "phrb_bits": 14
+          },
+          {
+            "ways": 4,
+            "index_bits": 11,
+            "phrt_bits": 7,
+            "phrb_bits": 7
+          },
+          {
+            "ways": 6,
+            "index_bits": 11,
+            "phrt_bits": 4,
+            "phrb_bits": 4
+          }
+        ],
+        "tag_bits": 12,
+        "counter_bits": 3,
+        "base_entries": 4096
+      },
+      "indirect": {
+        "sets": 1024,
+        "ways": 5
+      },
+      "ras_entries": 50
     }
   }
 }
