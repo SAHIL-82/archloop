@@ -19,20 +19,21 @@ def _side(source, profile, clock_mode, work, working_set_bytes, require_work=Tru
     result = engine.evaluate(source, working_set_bytes=working_set_bytes, clock_mode=clock_mode, **options)
     if result["status"] != "ok":
         raise ValueError(result["reason"])
+    notes = mseries.nested_notes(result["loop"])
     if work is not None:
         source_of_work = "caller"
     else:
         try:
-            work, source_of_work = mseries.work_per_iteration(result["loop"], result["remarks"])
-        except mseries.WorkUnknown:
-            if require_work:
-                raise
-            source_of_work = "unknown"
+            work, source_of_work, found = mseries.resolve_work(result["loop"], result["remarks"], result["lines"])
+        except mseries.WorkUnknown as exc:
+            simd = any(i.arrangement for i in result["loop"].instructions)
+            work, source_of_work, found = mseries.unknown_work(simd, exc, require_work)
+        notes += found
     sim = result["sim"]
     per_element = sim.cycles_per_iter / work if work else None
     point = {**result["roofline"], "cycles_per_element": per_element}
     return {
-        "result": result, "elements_per_iter": work, "work_source": source_of_work, "sim": sim,
+        "result": result, "elements_per_iter": work, "work_source": source_of_work, "sim": sim, "notes": notes,
         "roofline": point, "binding": point["binding"], "cycles_per_element": per_element,
         "hazards": diagnostics.badges(result, profile, working_set_bytes),
         "regime": diagnostics.regime(result, profile, clock_mode, working_set_bytes),
@@ -116,8 +117,9 @@ def simulate_kernel(source: str, profile_name: str, work: int = None, working_se
                     large_pages: bool = False, layout="staggered") -> dict:
     """The keys of `compare.simulate_kernel`, plus `hazards`, `advisories` and `oryon`."""
     profile, clock_mode = _settings(profile_name, clock_mode, abi)
-    side = _side(source, profile, clock_mode, work, working_set_bytes, require_work=False, abi=abi,
-                 large_pages=large_pages, layout=layout)
+    side, _, skipped = mseries.with_memory_fallback(
+        lambda size: _side(source, profile, clock_mode, work, size, require_work=False, abi=abi,
+                           large_pages=large_pages, layout=layout), working_set_bytes)
     per_element = side["cycles_per_element"]
     block = _block({"kernel": side}, profile, clock_mode, abi, side["result"]["page_size_kib"], layout)
     return {
@@ -129,6 +131,8 @@ def simulate_kernel(source: str, profile_name: str, work: int = None, working_se
         "advisories": [_advisory(b) for b in side["hazards"]],
         "memory_warnings": [b["title"] for b in side["hazards"] if b["severity"] == "warning"],
         "warnings": _warnings([side]), "oryon": block,
+        "approximations": [{**each, "side": "both"}
+                        for each in side["notes"] + ([mseries.skipped_note(skipped)] if skipped else [])],
         **pipeline_view(side, profile, max_events),
     }
 
@@ -140,8 +144,15 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
     profile, clock_mode = _settings(profile_name, clock_mode, abi)
     works = work_per_iter or (None, None)
     options = dict(abi=abi, large_pages=large_pages, layout=layout)
-    before = _side(original_cpp, profile, clock_mode, works[0], working_set_bytes, **options)
-    after = _side(optimized_cpp, profile, clock_mode, works[1], working_set_bytes, **options)
+
+    def both(size):  # the two kernels must be compared under the same memory assumption
+        return (_side(original_cpp, profile, clock_mode, works[0], size, **options),
+                _side(optimized_cpp, profile, clock_mode, works[1], size, **options))
+
+    (before, after), working_set_bytes, skipped = mseries.with_memory_fallback(both, working_set_bytes)
+    model_notes = mseries.merge_notes(before["notes"], after["notes"])
+    if skipped:
+        model_notes.insert(0, {**mseries.skipped_note(skipped), "side": "both"})
     sides = {"before": before, "after": after}
     block = _block(sides, profile, clock_mode, abi, after["result"]["page_size_kib"], layout)
 
@@ -158,7 +169,8 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
         "predicted_speedup_range": [mseries._significant(speedup * (1 - band), up=False),
                                     mseries._significant(speedup * (1 + band), up=True)],
         "speedup_band_pct": round(100 * band), "speedup_band_source": band_source,
-        "directional_confidence": mseries.confidence(speedup, band),
+        "directional_confidence": mseries.confidence(
+            speedup, band, "assumed" in (before["work_source"], after["work_source"])),
         "bottleneck_before": before["binding"], "bottleneck_after": after["binding"],
         "calibration_note": f"Model estimate of {profile['core_name']} at {profile['clock']['peak_ghz']} GHz, "
                             f"{where}. Speedup range is +/-{band:.0%} ({band_source}). Not validated on hardware. "
@@ -184,7 +196,7 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
     return {
         "profile": profile["id"], "speedup": round(speedup, 3), "verification_card": card,
         "original": summary(before), "optimized": summary(after), "trace": after["sim"].trace(card),
-        "advisories": [_advisory(b, b["side"]) for b in notes], "oryon": block,
+        "advisories": [_advisory(b, b["side"]) for b in notes], "oryon": block, "approximations": model_notes,
         "warnings": _warnings([before, after]),
         "pipelines": {name: pipeline_view(side, profile) for name, side in sides.items()},
     }

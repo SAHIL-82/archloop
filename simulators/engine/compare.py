@@ -20,12 +20,81 @@ MAX_BAND = 0.9       # keeps the low end of a range above zero
 NOISE = 0.05
 # -Rpass takes a single regex: a second flag would replace the first.
 REMARK_FLAGS = ["-Rpass=loop-(vectorize|unroll)"]
+# Line tables change no code; they let a remark be matched to the loop it describes.
+ANALYSIS_FLAGS = REMARK_FLAGS + ["-gline-tables-only"]
 
 _REMARK = re.compile(r":(\d+):(\d+): remark: (.*?) \[-Rpass")
+_LOC = re.compile(r"\s*\.loc\s+\d+\s+(\d+)")
+
+NESTED_LOOP = "Nested loop: simulated innermost hot loop; outer-loop tiling order is approximated"
+PER_ITERATION = "Per-iteration estimate (element count unverified)"
 
 
 class WorkUnknown(ValueError):
     """Elements per iteration cannot be established; pass work_per_iter."""
+
+
+def note(code: str, message: str, severity: str = "warning") -> dict:
+    """An approximation the model made, to be shown beside the result."""
+    return {"code": code, "severity": severity, "message": message}
+
+
+def merge_notes(before: list, after: list) -> list:
+    """One entry per distinct note, marked with the kernel(s) it applies to."""
+    merged = {}
+    for side, notes in (("before", before), ("after", after)):
+        for each in notes:
+            key = (each["code"], each["message"])
+            merged[key] = {**each, "side": "both" if key in merged else side}
+    return list(merged.values())
+
+
+def nested_notes(loop) -> list:
+    return [note("NESTED_LOOP", NESTED_LOOP)] if getattr(loop, "depth", 0) > 1 else []
+
+
+def hot_loop_lines(asm: str, loop) -> set:
+    """Source lines (from `.loc`) of the instructions of `loop`; empty without line tables."""
+    wanted, lines, current = {i.line_no for i in loop.instructions if i.line_no}, set(), None
+    for number, text in enumerate(asm.splitlines(), 1):
+        if found := _LOC.match(text):
+            current = int(found[1])
+        elif number in wanted and current:
+            lines.add(current)
+    return lines
+
+
+def unknown_work(simd: bool, error: WorkUnknown, require_work: bool):
+    """(work, source, notes) when elements per iteration cannot be proved.
+
+    A loop with no vector instructions is taken as one element per iteration and says so: Clang did
+    not unroll or vectorize it, so one is almost always right. With SIMD the count could be off by
+    4 to 64 times, which would invert a comparison; there the caller must supply it.
+    """
+    if not simd:
+        return 1, "assumed", [note("PER_ITERATION_ESTIMATE", f"{PER_ITERATION}: {error}. Assumed 1 element per "
+                                   "iteration; enter work_per_iter to correct it")]
+    if require_work:
+        raise WorkUnknown(f"{error}; enter elements per iteration (work_per_iter) to continue") from error
+    return None, "unknown", []
+
+
+def with_memory_fallback(evaluate, working_set_bytes):
+    """(result, working set used, reason the memory model was skipped or None).
+
+    Only for addresses that are computed without loaded data. Pointer chasing still raises.
+    """
+    try:
+        return evaluate(working_set_bytes), working_set_bytes, None
+    except trace_gen.AddressUnderivable as exc:
+        if working_set_bytes is None:
+            raise
+        return evaluate(None), None, str(exc)
+
+
+def skipped_note(reason: str) -> dict:
+    return note("memory_model_skipped", f"The selected working set was NOT modelled: {reason}. These figures assume "
+                "all data is in L1 and are optimistic for larger data.")
 
 
 # Conditions on which a loop goes round again, and the ones on which it leaves.
@@ -252,19 +321,37 @@ def _induction_stride(loop):
     return None
 
 
-def work_per_iteration(loop, remarks: str):
-    """(elements per hot-loop iteration, where the number came from). Raises rather than guess."""
-    factors = {}  # source location -> {"vector": n, "unroll": n}
+def remark_factors(remarks: str) -> dict:
+    """{(line, column): {"vector": n, "unroll": n}} for every loop Clang vectorized or unrolled."""
+    factors = {}
     for line, column, message in _REMARK.findall(remarks):
         if not re.search(r"interleaved count|unrolled loop by a factor", message):
             continue  # e.g. "completely unrolled": that loop no longer exists
-        entry = factors.setdefault((line, column), {})
+        entry = factors.setdefault((int(line), int(column)), {})
         if m := re.search(r"width: (\d+), interleaved count: (\d+)", message):
             entry["vector"] = max(entry.get("vector", 0), int(m[1]) * int(m[2]))
         elif m := re.search(r"interleaved loop \(interleaved count: (\d+)", message):
             entry["vector"] = max(entry.get("vector", 0), int(m[1]))
         elif m := re.search(r"unrolled loop by a factor of (\d+)", message):
             entry["unroll"] = int(m[1])
+    return factors
+
+
+def pick_remark(factors: dict, lines=None):
+    """Elements per iteration from the remark(s) describing the hot loop, or None.
+
+    With several transformed loops, a remark counts only if its line is one of the hot loop's.
+    Without line tables, the remarks must agree.
+    """
+    pool = factors
+    if len(factors) > 1 and lines:
+        pool = {key: entry for key, entry in factors.items() if key[0] in lines}
+    works = {entry.get("vector", 1) * entry.get("unroll", 1) for entry in pool.values()}
+    return works.pop() if len(works) == 1 else None
+
+
+def _resolve(loop, remarks: str, lines):
+    factors = remark_factors(remarks)
     # An unroll factor alone counts copies of the source body, not elements: in a SIMD loop
     # (hand-written intrinsics, or a remark about the scalar tail) read the instructions instead.
     if factors and _has_simd(loop) and not any("vector" in e for e in factors.values()):
@@ -272,12 +359,15 @@ def work_per_iteration(loop, remarks: str):
             return found
         raise WorkUnknown("loop holds SIMD instructions but remarks give only an unroll factor")
     step = _counter_step(loop)
-    if len(factors) > 1:
-        raise WorkUnknown("several loops were transformed; cannot tell which one is hot")
     if factors:
-        entry = next(iter(factors.values()))
-        work = entry.get("vector", 1) * entry.get("unroll", 1)
+        work = pick_remark(factors, lines)
+        if work is None:
+            if found := _induction_stride(loop):
+                return found
+            raise WorkUnknown("several loops were transformed and none can be matched to the hot loop")
         if step is not None and step != work:
+            if found := _induction_stride(loop):
+                return found
             raise WorkUnknown(f"compiler remarks imply {work} elements but the loop counter steps by {step}")
         return work, "compiler remarks"
     if found := _induction_stride(loop):
@@ -285,19 +375,34 @@ def work_per_iteration(loop, remarks: str):
     raise WorkUnknown("no vectorizer remarks (hand-written SIMD or unusual loop shape)")
 
 
+def resolve_work(loop, remarks: str, lines=None):
+    """(elements per hot-loop iteration, where the number came from, notes). Raises rather than guess."""
+    work, source = _resolve(loop, remarks, lines)
+    count = len(remark_factors(remarks))
+    notes = [note("MULTIPLE_LOOPS", f"{count} loops were transformed; timed the hot loop, with elements per "
+                  f"iteration from {source}")] if count > 1 else []
+    return work, source, notes
+
+
+def work_per_iteration(loop, remarks: str, lines=None):
+    """(elements per hot-loop iteration, where the number came from). Raises rather than guess."""
+    return resolve_work(loop, remarks, lines)[:2]
+
+
 def _evaluate(source, profile, baseline, work, iterations, working_set, address_source, driver,
               require_work=True):
-    compiled = compiler_driver.compile_kernel(source, profile, extra_flags=REMARK_FLAGS)
+    compiled = compiler_driver.compile_kernel(source, profile, extra_flags=ANALYSIS_FLAGS)
     loop = aarch64_parser.hot_loop(aarch64_parser.parse_asm(compiled.asm, profile))
     if loop is None:
         raise ValueError("no loop found in the compiled kernel")
+    notes = nested_notes(loop)
     if work is None:
         try:
-            work, source_of_work = work_per_iteration(loop, compiled.stderr)
-        except WorkUnknown:
-            if require_work:
-                raise
-            source_of_work = "unknown"
+            work, source_of_work, found = resolve_work(loop, compiled.stderr, hot_loop_lines(compiled.asm, loop))
+            notes += found
+        except WorkUnknown as exc:
+            work, source_of_work, found = unknown_work(_has_simd(loop), exc, require_work)
+            notes += found
     else:
         source_of_work = "caller"
     stock = analytical.analyze(loop, baseline)
@@ -332,6 +437,7 @@ def _evaluate(source, profile, baseline, work, iterations, working_set, address_
         "model_disagreement": abs(sim.cycles_per_iter - steady.cycles_per_iter) / steady.cycles_per_iter,
         "warnings": compiled.warnings,
         "memory_warnings": trace_gen.coherence_warnings(source),
+        "notes": notes,
     }
 
 
@@ -441,8 +547,10 @@ def predict(source: str, profile_name: str, work: int = None, working_set_bytes:
     if _oryon(profile_name):
         raise UnmodeledProcessor("Oryon has no hardware calibration path; use compare or simulate_kernel")
     _check_sources(working_set_bytes, address_source, driver)
-    side = _evaluate(source, profile_at(profile_name, clock_mode), get_profile(BASELINE_PROFILE), work, iterations,
-                     working_set_bytes, address_source, driver)
+    profile, baseline = profile_at(profile_name, clock_mode), get_profile(BASELINE_PROFILE)
+    side, _, _ = with_memory_fallback(
+        lambda size: _evaluate(source, profile, baseline, work, iterations, size, address_source, driver),
+        working_set_bytes)
     # With native addresses the simulator only sees the in-core loop, so it has no figure to offer.
     simulated = None if address_source == "native" else side["sim"].cycles_per_iter / side["elements_per_iter"]
     return {
@@ -462,10 +570,13 @@ def simulate_kernel(source: str, profile_name: str, work: int = None, working_se
         return oryon.simulate_kernel(source, profile_name, work=work, working_set_bytes=working_set_bytes,
                                      clock_mode=clock_mode, max_events=max_events)
     profile = profile_at(profile_name, clock_mode)
-    side = _evaluate(source, profile, get_profile(BASELINE_PROFILE), work, iterations, working_set_bytes,
-                     "symbolic", None, require_work=False)
+    side, _, skipped = with_memory_fallback(
+        lambda size: _evaluate(source, profile, get_profile(BASELINE_PROFILE), work, iterations, size,
+                               "symbolic", None, require_work=False), working_set_bytes)
     work = side["elements_per_iter"]
+    notes = [{**each, "side": "both"} for each in side["notes"] + ([skipped_note(skipped)] if skipped else [])]
     return {
+        "approximations": notes,
         "profile": profile["id"], "clock_mode": clock_mode, "clock_ghz": profile["clock"]["peak_ghz"],
         "elements_per_iter": work,
         "cycles_per_element": _rounded(side["cycles_per_element"]),
@@ -512,9 +623,10 @@ def pipeline_view(side: dict, profile: dict, max_events: int = 600) -> dict:
     }
 
 
-def confidence(speedup: float, band: float = DEFAULT_BAND) -> str:
+def confidence(speedup: float, band: float = DEFAULT_BAND, assumed: bool = False) -> str:
+    """`assumed`: a kernel's element count was not proved, so the verdict cannot be called High."""
     if speedup * (1 - band) > 1 or speedup * (1 + band) < 1:
-        return "High"
+        return "Medium" if assumed else "High"
     return "Medium" if abs(speedup - 1) > NOISE else "WithinNoise"
 
 
@@ -531,11 +643,18 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
             raise ValueError("Oryon models synthesized addresses only")
         return oryon.compare(original_cpp, optimized_cpp, profile_name, work_per_iter=work_per_iter,
                              working_set_bytes=working_set_bytes, clock_mode=clock_mode)
-    memory_args = (working_set_bytes, address_source, driver)
     profile, baseline = profile_at(profile_name, clock_mode), get_profile(BASELINE_PROFILE)
     works = work_per_iter or (None, None)
-    before = _evaluate(original_cpp, profile, baseline, works[0], iterations, *memory_args)
-    after = _evaluate(optimized_cpp, profile, baseline, works[1], iterations, *memory_args)
+
+    def both(size):  # the two kernels must be compared under the same memory assumption
+        return (_evaluate(original_cpp, profile, baseline, works[0], iterations, size, address_source, driver),
+                _evaluate(optimized_cpp, profile, baseline, works[1], iterations, size, address_source, driver))
+
+    (before, after), working_set_bytes, skipped = with_memory_fallback(both, working_set_bytes)
+    model_notes = merge_notes(before["notes"], after["notes"])
+    if skipped:
+        model_notes.insert(0, {**skipped_note(skipped), "side": "both"})
+    assumed = "assumed" in (before["work_source"], after["work_source"])
 
     if before["total_cycles"]:  # traced: compare whole calls
         speedup = before["total_cycles"] / after["total_cycles"]
@@ -554,7 +673,7 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
                                     _significant(speedup * (1 + band), up=True)],
         "speedup_band_pct": round(100 * band),
         "speedup_band_source": band_source,
-        "directional_confidence": confidence(speedup, band),
+        "directional_confidence": confidence(speedup, band, assumed),
         "bottleneck_before": before["binding"],
         "bottleneck_after": after["binding"],
         "calibration_note": _note(profile, working_set_bytes, address_source, calibration),
@@ -585,5 +704,6 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
         "original": summary(before), "optimized": summary(after),
         "trace": after["sim"].trace(card),
         "warnings": sorted(set(before["warnings"] + after["warnings"])),
+        "approximations": model_notes,
         "pipelines": {"before": pipeline_view(before, profile), "after": pipeline_view(after, profile)},
     }

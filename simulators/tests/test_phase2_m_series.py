@@ -276,10 +276,19 @@ def test_work_per_iteration_refuses_to_guess():
     with pytest.raises(WorkUnknown, match="no vectorizer remarks"):
         work_per_iteration(vectorized, "")
     remark = "k.cpp:{}:3: remark: vectorized loop (vectorization width: 4, interleaved count: {}) [-Rpass=loop-vectorize]"
-    with pytest.raises(WorkUnknown, match="several loops"):
-        work_per_iteration(DOT_K4, remark.format(3, 4) + "\n" + remark.format(9, 4))
-    with pytest.raises(WorkUnknown, match="steps by 16"):
-        work_per_iteration(DOT_K4, remark.format(3, 2))
+    # Several transformed loops no longer refuse: remarks that agree, or that match the hot loop's
+    # source lines, are enough. Ones that disagree and match no line fall back to the loop counter.
+    both = remark.format(3, 4) + "\n" + remark.format(9, 4)
+    assert work_per_iteration(DOT_K4, both) == (16, "compiler remarks")
+    disagree = remark.format(3, 4) + "\n" + remark.format(9, 2)
+    assert work_per_iteration(DOT_K4, disagree, lines={3}) == (16, "compiler remarks")
+    assert work_per_iteration(DOT_K4, disagree) == (16, "loop counter")
+    with pytest.raises(WorkUnknown, match="none can be matched"):
+        work_per_iteration(loop_of("fmla.4s v0, v1, v2", step=1), disagree)
+    # A remark that disagrees with an address-verified counter loses to it: it counts source iterations.
+    assert work_per_iteration(DOT_K4, remark.format(3, 2)) == (16, "loop counter")
+    with pytest.raises(WorkUnknown, match="steps by 4"):  # no verified counter to prefer
+        work_per_iteration(loop_of("fmla.4s v0, v1, v2", step=4), remark.format(3, 2))
     assert work_per_iteration(DOT_K4, remark.format(3, 4)) == (16, "compiler remarks")
 
 

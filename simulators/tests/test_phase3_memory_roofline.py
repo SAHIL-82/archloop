@@ -167,12 +167,15 @@ def test_symbolic_trace_gives_each_pointer_its_own_array():
 
 def test_symbolic_trace_refuses_to_guess():
     profile = m4()
+    # A nested loop is traced as its innermost loop; the caller discloses that (see test_graceful_degradation).
     nested = loop_of("ldr q0, [x1], #16")
     nested.depth = 2
-    with pytest.raises(trace_gen.TraceUnknown, match="nested"):
-        trace_gen.symbolic_trace(nested, profile, MIB)
+    assert trace_gen.symbolic_trace(nested, profile, MIB).period == MIB // 16
     with pytest.raises(trace_gen.TraceUnknown, match="cannot be derived"):
         trace_gen.symbolic_trace(loop_of("ldr x2, [x1]", "mul x1, x1, x3"), profile, MIB)
+    # An address that is computed, but not from loaded data, is a different refusal: L1 timing is still honest.
+    with pytest.raises(trace_gen.AddressUnderivable):
+        trace_gen.symbolic_trace(loop_of("ldr q0, [x1]", "mul x1, x1, x3"), profile, MIB)
 
 
 # ---- coherence warning ------------------------------------------------------

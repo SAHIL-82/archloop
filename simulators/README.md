@@ -36,16 +36,22 @@ result = compare(original_cpp, optimized_cpp, "apple-m4")
 result["verification_card"]
 ```
 Speedup is per element, so each loop's elements per iteration must be known. It is read from
-Clang's vectorizer remarks or the loop counter; hand-written SIMD raises `WorkUnknown`, and you
-pass `work_per_iter=(original, optimized)`. Only the hottest loop of each kernel is timed.
+Clang's vectorizer remarks (matched to the hot loop by source line), the loop counter or, for SIMD,
+the lanes the addresses prove. Only the hottest loop of each kernel is timed; with several
+transformed loops a `MULTIPLE_LOOPS` approximation says so. A scalar loop whose count cannot be proved
+is timed per iteration (`PER_ITERATION_ESTIMATE`, confidence capped at Medium). SIMD with unprovable
+lanes still raises `WorkUnknown`: pass `work_per_iter=(original, optimized)`.
+Results carry an `approximations` list for everything the model assumed.
 
 ## Memory hierarchy
 ```python
 compare(original, optimized, "apple-m4", working_set_bytes=64 << 20)   # runs nothing
 compare(original, optimized, "apple-m4", address_source="native", driver=driver_cpp)
 ```
-- **Symbolic** addresses are inferred from the hot loop. Nested loops (tiling), and strides that
-  cannot be derived, raise `TraceUnknown`.
+- **Symbolic** addresses are inferred from the hot loop. A nested loop is traced as its innermost
+  loop (`NESTED_LOOP`: outer-loop order is approximated). Strides computed without loaded data
+  (`AddressUnderivable`) fall back to all-in-L1 timing (`memory_model_skipped`). Pointer chasing
+  raises `TraceUnknown`.
 - **Native** compiles both kernels with load/store instrumentation and **runs them on this Mac**
   under `sandbox-exec` (no network, no fork, writes only to its temp dir, no reads under
   `/Users`). The sandbox is a guard rail, not a security boundary for hostile code: screen

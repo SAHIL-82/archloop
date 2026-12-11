@@ -250,7 +250,6 @@ def test_x86_stride_of_unrolled_slp_loop_beats_remarks_about_other_loops(remarks
 
 
 @pytest.mark.parametrize("body, step", [
-    (("vpaddd xmm1, xmm1, xmmword ptr [rdi + rbx]",), 16),              # counter is a byte offset
     (("shl rax, 4", "vpaddd xmm1, xmm1, xmmword ptr [rax]"), 4),        # address moves unclearly
     (("vpaddd ymm1, ymm1, ymmword ptr [rdi + 8*rbx]",), 4),             # 8 B per step is fine ...
     (("vpaddd xmm1, xmm1, xmmword ptr [rdi + 8*rbx]", "add rdi, 32"), 2),  # ... 24 B is not
@@ -264,6 +263,12 @@ def test_x86_stride_refuses_untrustworthy_counters(body, step):
         return
     with pytest.raises(mseries.WorkUnknown, match="no vectorizer remarks"):
         runner.work_per_iteration(loop, "")
+
+
+def test_x86_byte_offset_counter_is_read_from_the_simd_lanes():
+    # The counter counts bytes, so it is not the element count; the 16 bytes of 4 byte lanes are.
+    loop = counted("vpaddd xmm1, xmm1, xmmword ptr [rdi + rbx]", step=16)
+    assert runner.work_per_iteration(loop, "") == (4, "SIMD lanes")
 
 
 def test_x86_rotated_loop_outranks_its_scalar_tail():

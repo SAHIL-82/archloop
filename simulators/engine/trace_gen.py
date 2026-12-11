@@ -24,6 +24,13 @@ class TraceUnknown(ValueError):
     """The addresses cannot be established without guessing."""
 
 
+class AddressUnderivable(TraceUnknown):
+    """An address stride cannot be derived, although no loaded value feeds the address.
+
+    The loop can still be timed with every access in L1; callers fall back to that and say so.
+    """
+
+
 class NativeUnavailable(RuntimeError):
     pass
 
@@ -128,8 +135,8 @@ def symbolic_trace(loop, profile: dict, working_set_bytes: int, seed: int = 0, p
 
     place(number, base registers, array bytes) -> base address, for models where array placement matters.
     """
-    if getattr(loop, "depth", 0) > 1:
-        raise TraceUnknown("nested loops: outer-loop order (e.g. tiling) is invisible here; use the native tracer")
+    # A nested loop is traced as its innermost loop alone: addresses that move with an outer
+    # counter are loop-invariant here, and the callers disclose that.
     instructions = getattr(loop, "instructions", loop)
     uops = model.build_uops(instructions, profile)
 
@@ -155,14 +162,14 @@ def symbolic_trace(loop, profile: dict, working_set_bytes: int, seed: int = 0, p
     plan = {}  # uop index -> (array key, offset, stride) ; stride None = irregular
     for index, expression in expressions.items():
         if expression == UNKNOWN:
-            raise TraceUnknown(f"address cannot be derived: {uops[index].text}")
+            raise AddressUnderivable(f"address cannot be derived: {uops[index].text}")
         if expression == LOADED:
             plan[index] = (("irregular",), 0, None)
             continue
         symbols = tuple(sorted(k for k in expression if k is not None))
         strides = {s: stride_of(s) for s in symbols}
         if UNKNOWN in strides.values():
-            raise TraceUnknown(f"induction stride cannot be derived: {uops[index].text}")
+            raise AddressUnderivable(f"induction stride cannot be derived: {uops[index].text}")
         if LOADED in strides.values():
             fixed = tuple(s for s in symbols if strides[s] != LOADED)
             plan[index] = (("irregular", *fixed), 0, None)
