@@ -15,11 +15,11 @@
     "Frontend widths are 8; LLVM's model uses IssueWidth 14 and MicroOpBufferSize 376 (see oryon_ext.llvm).",
     "instruction_classes come from LLVM's AArch64SchedOryon.td (data/sched/oryon_1.json), not hardware.",
     "No SVE, SVE2, SME, SME2 or MTE: never build with -march=armv9-a.",
-    "TLB entries (data side), load-to-use and LSU byte rates are placeholders for Phases 3-4.",
+    "TLB entries (data side) and LSU byte rates are estimates.",
     "Branch history and TAGE geometry: Chen et al., arXiv:2411.13900 (1-bit shift per taken branch; the paper marks the table 5-6 index bits low-confidence).",
     "TAGE hashes, tag/counter widths, base predictor and indirect predictor layout are estimates.",
-    "Phase 3: instruction timings for the back end come from data/sched (LLVM plus overrides.json); instruction_classes here are the LLVM-derived fallback. load_to_use_cycles assume an ideal L1D hit.",
-    "Phase 4: where the brief gives a range, the midpoint is used. The SLC is modelled as a victim cache; its ways and bandwidth are estimates."
+    "Back-end instruction timings come from data/sched (LLVM plus overrides.json); instruction_classes here are the LLVM-derived fallback. load_to_use_cycles assume an L1D hit.",
+    "Where a published figure is a range, the midpoint is used. The SLC is modelled as a victim cache; its ways and bandwidth are estimates."
   ],
   "isa": {
     "arch": "aarch64",

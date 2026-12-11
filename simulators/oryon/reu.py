@@ -1,7 +1,7 @@
 """Run one loop through Oryon's front end, rename/retire unit and 16-port back end.
 
-Data accesses are ideal L1 hits: caches, store forwarding and the TLB are not modelled yet, so these
-results are a core study, not a performance prediction.
+Without a memory oracle (`oryon.memory`) every data access is an ideal L1 hit and there is no store
+forwarding or TLB: such a result is a core study only.
 """
 from dataclasses import dataclass
 

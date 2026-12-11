@@ -8,6 +8,7 @@ from simulators.oryon import traces
 from simulators.oryon.backend import OryonBackEnd
 
 _STRUCTURE = ("ld3", "ld4", "st3", "st4")
+CONFLICT_MISSES = 0.5  # measured per iteration, above which the way-stride badge is raised
 
 
 def _badge(code, title, severity, message, fix=None, cycles=0) -> dict:
@@ -26,12 +27,18 @@ def badges(result: dict, profile: dict, working_set_bytes: int = None) -> list:
     instructions = result["loop"].instructions
     stalls = result.get("stalls", {})
     memory = profile["memory"]
+    conflicts = (result.get("memory_per_iter") or {}).get("conflict_misses", 0)
     out = []
 
     if traces.HAZARD in result["hazards"]:
         out.append(_badge(traces.HAZARD, "16 KB L1D Way-Stride Conflict", "warning",
                           f"{memory['l1d']['ways']} or more streams share L1D sets because their addresses are a "
                           "multiple of 16 KB apart.", "offset the arrays or the stride by at least one 64 B line"))
+    elif conflicts >= CONFLICT_MISSES:  # more lines per set than ways, though never all in flight together
+        out.append(_badge(traces.HAZARD, "16 KB L1D Way-Stride Conflict", "warning",
+                          f"The simulation measured {conflicts} L1D conflict misses per iteration: more arrays map "
+                          f"to the same sets than the {memory['l1d']['ways']} ways hold.",
+                          "pack the arrays contiguously instead of aligning each to 16 KB"))
     elif result["advisories"]:
         out.append(_badge(traces.HAZARD, "16 KB L1D Way-Stride Conflict", "info", result["advisories"][0],
                           "keep array bases off the same 16 KB offset"))

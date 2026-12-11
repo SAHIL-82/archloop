@@ -1,8 +1,9 @@
 # simulators
 
-Profile-driven CPU microarchitecture simulator for Apple M1/M3/M4 P-cores. It predicts
-steady-state loop timing, in core and through the memory hierarchy. Predictions are not timings:
-accuracy is whatever the calibration below measures on your Mac.
+Profile-driven CPU microarchitecture simulator for Apple M1/M3/M4 P-cores, Intel and AMD x86-64
+cores, and the Qualcomm Oryon core of the Snapdragon X Elite. It predicts steady-state loop timing,
+in core and through the memory hierarchy. Predictions are not timings: only an Apple profile that
+matches your Mac can be calibrated (below); every other figure is a model estimate.
 
 ```python
 from simulators.profiles.loader import get_profile, list_profiles
@@ -25,6 +26,8 @@ python3 -m pytest simulators/tests -q        # from the repo root
   models stock LLVM for comparison; it is not hardware.
 - `frontend/` — compiler driver and AArch64 parser
 - `engine/` — `analytical` (lower bound), `ooo_sim` (cycle level), `compare`, `spu_adapter`
+- `x86/` — Intel and AMD profiles, parser and engine
+- `oryon/` — Snapdragon X Elite profile and engine (below)
 
 ## Comparing two kernels
 ```python
@@ -88,40 +91,49 @@ function calls are refused; loops with internal branches count every path.
 pipe `p%2`, so "SPE 5" means ports u11/u12 of one core. Stall causes are mapped onto the viewer's
 SPU wording (the real cause is in `cause`), and instruction text is in `asm`, not disassembled.
 
-## Qualcomm Oryon (model estimate, unvalidated)
-`snapdragon-x-elite` (also `oryon_x1e_80_100`, `oryon-1`) is listed and selectable. `engine.compare`,
-`simulate_kernel` and `/api/simulator` hand it to `oryon/runner.py`, never to the Apple engine;
-`engine.predict` refuses it because there is no calibration. Cycles come from the Oryon cycle simulator.
-It cross-compiles freestanding for `aarch64-linux-gnu` with `-mcpu=oryon-1+fp16`.
+## Qualcomm Oryon (Snapdragon X Elite), unvalidated model estimate
+`snapdragon-x-elite` (also `oryon_x1e_80_100`, `oryon-1`). `engine.compare`, `simulate_kernel` and
+`/api/simulator` hand it to `oryon/runner.py`, never to the Apple engine; `engine.predict` refuses it
+because there is no calibration. It cross-compiles freestanding for `aarch64-linux-gnu` with
+`-mcpu=oryon-1+fp16`. Nothing has been validated against hardware.
 
-- Request settings (Snapdragon only): `clock_mode` (`boost_1c`, `all_core_peak`,
-  `sustained_ultrabook`), `abi` (`classic_arm64`, `arm64ec`), `large_pages`, `layout`
-  (`staggered`, `aligned_16k`). Without `clock_mode`, `mode` selects boost or sustained.
-- Results add an `oryon` block: hazard badges (`diagnostics.py`), structure peaks, the error-budget
-  regime and the calibration disclosure. The speedup range uses the upper edge of that regime's band.
-  The bands are estimates, not measurements.
-- A 64 MiB working set takes tens of seconds per kernel: the cache replay is not optimized.
+```bash
+python3 -m simulators.oryon.scripts.validation_sweep    # kernels, regimes and badges across chips
+python3 -m simulators.oryon.scripts.mca_side_by_side    # microkernels against llvm-mca
+```
 
-- Phase 2: `oryon/decode.py` (macro-fusion, rename elimination), `branch.py` (BTB, TAGE, indirect,
-  return stack), `ifu.py` (fetch windows, L1I, ITLB) and `reu.py`, which drives the shared
-  out-of-order core through them: `reu.simulate_loop(hot_loop(decode.parse(asm, profile)), profile)`.
-  The predictor hash functions, tag widths and indirect predictor layout are this model's own
-  estimates.
-- Phase 3: `oryon/backend.py` gives `ooo_sim` the 16-port back end (per-pipe reservation stations,
-  192/56 load/store queues, store-data and cross-domain ports, structure-access cracking).
-  `oryon/schedule.py` names each instruction's LLVM opcode and applies `data/sched/overrides.json`,
-  where every departure from LLVM is tagged `quirk`, `spec` or `estimate`. Data accesses are ideal L1
-  hits, so `reu.simulate_loop` is a core study, not a prediction.
-- `python3 -m simulators.oryon.scripts.mca_side_by_side` compares microkernels with `llvm-mca`.
-- Phase 4: `oryon/memory.py` (L1D with conflict-miss detection, inclusive L2, victim SLC, DRAM, TLBs,
-  store forwarding), `traces.py`, `roofline.py` and `regimes.py` (clock modes, ARM64EC, coherence
-  warnings). `oryon.engine.evaluate(source, working_set_bytes=...)` studies one kernel end to end. Addresses are synthesized or supplied; array placement is the `layout` argument. Nothing is
-  validated against hardware.
-- `oryon/data/llvm/` holds LLVM's `AArch64SchedOryon.td` (tag and hash in `SOURCE.json`).
-- `python3 -I simulators/oryon/scripts/extract_oryon_sched.py --td simulators/oryon/data/llvm/AArch64SchedOryon.td --out simulators/oryon/data/sched`
-  regenerates `data/sched/oryon_1.json`.
-- LLVM's model has gaps (`llvm-mca` rejects `ldr x`, `fcvtzs.4s`, `nop`) and costs a plain `add`
-  as a shifted one; see the profile's `isa.llvm_quirks`.
+**What is modelled**
+- Front end: `decode.py` (macro-fusion, rename elimination), `branch.py` (BTB, TAGE, indirect, return
+  stack), `ifu.py` (fetch windows, L1I, ITLB).
+- Back end (`backend.py`): 16 ports, per-pipe reservation stations, 680-entry ROB, 192/56 load/store
+  queues, structure-access cracking. Timings are LLVM's, with every departure in
+  `data/sched/overrides.json` tagged `quirk`, `spec` or `estimate` (`schedule.py`).
+- Memory (`memory.py`, `traces.py`): L1D with conflict misses, inclusive L2, victim SLC, DRAM, TLBs,
+  store forwarding. Addresses are synthesized or supplied; array placement is the `layout` argument.
+- Regimes (`regimes.py`) and diagnostics (`diagnostics.py`, `roofline.py`): hazard badges, structure
+  peaks, error-budget band and calibration disclosure, returned in the `oryon` block.
+
+**Request settings (Snapdragon only):** `clock_mode` (`boost_1c`, `all_core_peak`,
+`sustained_ultrabook`), `abi` (`classic_arm64`, `arm64ec`), `large_pages`, `layout` (`staggered`,
+`aligned_16k`). Without `clock_mode`, `mode` selects boost or sustained. The speedup range uses the
+upper edge of the active error band; the bands are estimates, not measurements.
+
+**Limitations**
+- Time comes from the cycle simulation, which can beat the model's own throughput bounds: by up to
+  about 30% for streaming loops with stores served from L2, and by about half under heavy 16 KB
+  conflict misses. Those times are optimistic.
+- Nested loops are not traced, so tiled kernels cannot be timed with a working set.
+- One core only: no coherence timing, shared-cache contention or shared bandwidth.
+- ARM64EC indirect-call checks are reported, not timed; a hot loop with a call is refused.
+- The `0x8154` correlation/replay prefetcher is not modelled; `WriteAtomic` timing is an estimate.
+- LLVM's model has gaps (`llvm-mca` rejects `ldr x`, `fcvtzs.4s`, `nop`) and costs a plain `add` as a
+  shifted one; see the profile's `isa.llvm_quirks`.
+- Large working sets are slow to simulate: tens of seconds per kernel at 64 MiB.
+
+**Schedule data:** `data/llvm/` holds LLVM's `AArch64SchedOryon.td` (tag and hash in `SOURCE.json`).
+`python3 -I simulators/oryon/scripts/extract_oryon_sched.py --td
+simulators/oryon/data/llvm/AArch64SchedOryon.td --out simulators/oryon/data/sched` regenerates
+`data/sched/oryon_1.json`.
 
 ## Adding a CPU family
 Add a profile JSON. A new ISA also needs its own parser under `frontend/`, and
