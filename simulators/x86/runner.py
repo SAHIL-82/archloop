@@ -32,6 +32,75 @@ def profile_at(profile_name: str, clock_mode: str = "peak") -> dict:
     return profile
 
 
+def _constant_step(instruction):
+    """k for `inc r` or `add r, k` with k > 0, else None."""
+    ops = instruction.operands
+    if instruction.mnemonic == "inc" and len(ops) == 1:
+        return 1
+    if instruction.mnemonic == "add" and len(ops) == 2 and ops[1].kind == "IMM" and (ops[1].value or 0) > 0:
+        return ops[1].value
+    return None
+
+
+def _induction_stride(loop):
+    """Elements per iteration read from the loop's element counter, or None.
+
+    The counter is a register stepped by a constant that indexes memory or is tested to leave the loop.
+
+    The counter may count vectors or bytes rather than elements, so every advancing address must
+    move by a whole number of bytes per counted step; with SIMD, by less than one 16 byte register.
+    """
+    body = loop.instructions
+    wide = {}  # any register name -> its 64-bit parent
+    for ins in body:
+        for name in [o.reg for o in ins.operands if o.reg] + ([ins.mem.base, ins.mem.index] if ins.mem else []):
+            if name and (found := uops_db.register(name)):
+                wide[name] = found[0]
+
+    def advance(name):
+        """Constant change of a register per iteration; None if it changes any other way."""
+        reg = wide.get(name, name)
+        writes = [i for i in body if i.operands and i.operands[0].reg and wide[i.operands[0].reg] == reg
+                  and i.mnemonic not in ("cmp", "test")]
+        if not writes:
+            return 0
+        return _constant_step(writes[0]) if len(writes) == 1 else None
+
+    found = set()
+    for ins in body:
+        if ins.mem and ins.mem.index and (ins.is_load or ins.is_store) and (k := advance(ins.mem.index)):
+            found.add((wide[ins.mem.index], k))
+    for first, branch in zip(body, body[1:]):
+        if first.mnemonic != "cmp" or not branch.is_branch or branch.mnemonic == "jmp":
+            continue
+        for operand in first.operands:
+            if operand.reg and (k := advance(operand.reg)):
+                found.add((wide[operand.reg], k))
+    if len(found) != 1:
+        return None
+    _, step = found.pop()
+
+    moves, widths = [], []
+    for ins in body:
+        if not (ins.mem and (ins.is_load or ins.is_store)):
+            continue
+        base = advance(ins.mem.base) if ins.mem.base else 0
+        index = advance(ins.mem.index) if ins.mem.index else 0
+        if base is None or index is None:
+            return None
+        if moved := base + index * ins.mem.scale:
+            moves.append(moved)
+            widths.append((ins.mem.width or 0) // 8)
+    vector = any(o.kind in uops_db.VECTOR_KINDS for i in body for o in i.operands)
+    if step < 2 or not moves:
+        return None
+    if any(moved % step or (vector and moved // step >= 16) for moved in moves):
+        return None
+    if max(widths) > 1 and all(moved == step for moved in moves):
+        return None  # the counter is a byte offset
+    return step
+
+
 def work_per_iteration(loop, remarks: str):
     """(array elements per hot-loop iteration, where the number came from). Raises rather than guess."""
     factors = {}
@@ -45,11 +114,15 @@ def work_per_iteration(loop, remarks: str):
             entry["vector"] = max(entry.get("vector", 0), int(m[1]))
         elif m := re.search(r"unrolled loop by a factor of (\d+)", message):
             entry["unroll"] = int(m[1])
-    if len(factors) > 1:
+    stride = _induction_stride(loop)
+    works = [entry.get("vector", 1) * entry.get("unroll", 1) for entry in factors.values()]
+    # A remark may describe another loop (a scalar tail, say); the hot loop's own counter cannot.
+    if stride and works != [stride]:
+        return stride, "loop counter"
+    if len(works) > 1:
         raise mseries.WorkUnknown("several loops were transformed; cannot tell which one is hot")
-    if factors:
-        entry = next(iter(factors.values()))
-        return entry.get("vector", 1) * entry.get("unroll", 1), "compiler remarks"
+    if works:
+        return works[0], "compiler remarks"
     packed = any(any(o.kind in uops_db.VECTOR_KINDS for o in i.operands) and re.match(r"v?p|.*p[sd]$", i.mnemonic)
                  for i in loop.instructions)
     counters = [i for i in loop.instructions if i.mnemonic in ("inc", "dec")
