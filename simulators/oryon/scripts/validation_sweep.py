@@ -119,6 +119,7 @@ def oryon_rows() -> list:
     rows = _against_first([_oryon("1 dot", "scalar", SCALAR_DOT, working_set_bytes=L1),
                            _oryon("1 dot", "neon", DOT, working_set_bytes=L1)])
     rows.append(_oryon("2 reused fma", "32 KiB", REUSED_FMA, working_set_bytes=L1))
+    rows.append(_oryon("3 streaming", "saxpy 4 MiB", SAXPY, working_set_bytes=L2))
     rows.append(_oryon("3 streaming", "dot 24 MiB", DOT, working_set_bytes=DRAM))
     rows.append(_oryon("3 streaming", "saxpy 24 MiB", SAXPY, working_set_bytes=DRAM))
     rows += _against_first([_oryon("4 gemm tile", abi, TILE, memory_detail=True, work=96, abi=abi)

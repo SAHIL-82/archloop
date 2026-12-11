@@ -4,6 +4,7 @@
 hardware. Runs nothing.
 """
 from simulators.engine import compare, model, trace_gen
+from simulators.engine.memory import MemoryStats
 from simulators.frontend import aarch64_parser, compiler_driver
 from simulators.oryon import decode, memory, regimes, reu, roofline, traces
 from simulators.oryon.backend import OryonBackEnd
@@ -18,6 +19,18 @@ PREFETCHER_NOTE = {
 }
 ALIGNMENT_ADVISORY = ("{count} streams: if their arrays are 16 KB-aligned they share L1D sets "
                       "(use layout='aligned_16k' to model that)")
+# The second half of a run is timed. A 680-entry ROB takes hundreds of iterations to fill and drain
+# steadily; a shorter run reads faster than the loop really goes.
+STEADY_ITERATIONS = 768
+_CYCLE_BUDGET = 600_000  # kept well under the cycle simulator's cap
+
+
+def _window(oracle) -> int:
+    """Iterations to simulate. Long-latency loops settle sooner and would otherwise hit the cap."""
+    if not oracle:
+        return STEADY_ITERATIONS
+    latency = oracle.stats.per_iteration("demand_latency")
+    return max(oracle.default_iterations, min(STEADY_ITERATIONS, int(_CYCLE_BUDGET // max(1, latency))))
 
 
 def evaluate(source: str = None, working_set_bytes: int = None, clock_mode: str = "boost_1c",
@@ -60,18 +73,20 @@ def evaluate(source: str = None, working_set_bytes: int = None, clock_mode: str 
             if traces.pointer_chasing(loop):
                 result["disclosures"].append(PREFETCHER_NOTE)
             oracle = memory.OryonOracle(profile, trace, footprint, large_pages, contiguous_pages)
-        study = reu.simulate_loop(loop, profile, memory=oracle)
+        study = reu.simulate_loop(loop, profile, iterations=_window(oracle), memory=oracle)
     except (model.UnmodeledInstruction, trace_gen.TraceUnknown) as error:
         return {**result, "status": "unmodeled", "reason": str(error)}
 
     sim = study.sim
     uops = OryonBackEnd(profile).expand(model.build_uops(loop.instructions, profile))
-    operating = roofline.point(loop.instructions, uops, oracle.stats if oracle else None, sim.cycles_per_iter,
-                               profile)
+    # Bounds and counts come from the traffic of the timed run, which is in issue order. The oracle's
+    # own statistics replay the addresses in program order and can move quite different amounts.
+    seen = MemoryStats(sim.iterations, oracle.model.traffic) if oracle else None
+    operating = roofline.point(loop.instructions, uops, seen, sim.cycles_per_iter, profile)
     sim.report[0]["bottleneck"] = operating["binding"]
     stats = None
     if oracle:
-        t = oracle.stats
+        t = seen
         stats = {name: round(t.per_iteration(name), 4) for name in
                  ("conflict_misses", "dtlb_misses", "page_walks", "l2_bytes", "slc_bytes", "dram_bytes")}
         stats["l1_hit_rate"] = round(t.traffic.l1_hit_rate, 4)

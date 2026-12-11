@@ -110,6 +110,8 @@ python3 -m simulators.oryon.scripts.mca_side_by_side    # microkernels against l
   `data/sched/overrides.json` tagged `quirk`, `spec` or `estimate` (`schedule.py`).
 - Memory (`memory.py`, `traces.py`): L1D with conflict misses, inclusive L2, victim SLC, DRAM, TLBs,
   store forwarding. Addresses are synthesized or supplied; array placement is the `layout` argument.
+  Time comes from the cycle simulation (768 iterations, second half timed); bounds, traffic and badges
+  come from that same run. Events are traced for the first 96 iterations.
 - Regimes (`regimes.py`) and diagnostics (`diagnostics.py`, `roofline.py`): hazard badges, structure
   peaks, error-budget band and calibration disclosure, returned in the `oryon` block.
 
@@ -119,9 +121,8 @@ python3 -m simulators.oryon.scripts.mca_side_by_side    # microkernels against l
 upper edge of the active error band; the bands are estimates, not measurements.
 
 **Limitations**
-- Time comes from the cycle simulation, which can beat the model's own throughput bounds: by up to
-  about 30% for streaming loops with stores served from L2, and by about half under heavy 16 KB
-  conflict misses. Those times are optimistic.
+- The cost of 16 KB conflict misses depends on the order accesses reach L1 and on the replacement
+  policy; the real policy is unknown (true LRU is assumed).
 - Nested loops are not traced, so tiled kernels cannot be timed with a working set.
 - One core only: no coherence timing, shared-cache contention or shared bandwidth.
 - ARM64EC indirect-call checks are reported, not timed; a hot loop with a call is refused.

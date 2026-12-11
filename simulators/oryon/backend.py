@@ -18,6 +18,7 @@ _PIPE = re.compile(r"^ORYONP(\d+)")
 
 class OryonBackEnd:
     lsq_causes = ("LDQ_FULL", "STQ_FULL")
+    event_iterations = 96  # iterations whose events are recorded
 
     def __init__(self, profile: dict):
         spec = profile["oryon_ext"]["backend"]

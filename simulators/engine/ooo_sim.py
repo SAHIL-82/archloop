@@ -216,7 +216,12 @@ def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=Non
     next_fetch, retired_uops, max_inflight = 0, 0, 0
     cycle = 0
 
+    # A back end may trace only the first iterations of a long run; counts and timing cover all of it.
+    traced = len(static) * backend.event_iterations if backend else None
+
     def emit(comp, kind, dyn, **extra):
+        if traced is not None and dyn.seq >= traced:
+            return
         events.append({"c": cycle, "core": 0, "comp": comp, "kind": kind, "seq": dyn.seq,
                        "pc": f"0x{dyn.uop.pc:x}", "insn": dyn.uop.text, "flags": 0, **extra})
 

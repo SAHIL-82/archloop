@@ -78,10 +78,21 @@ def test_only_the_stride_kernel_reports_conflicts(oryon):
     assert {kernel for (kernel, _), row in oryon.items() if STRIDE in row["badges"]} == {"7 16k stride"}
 
 
-def test_known_gap_only_stride_conflicts_beat_their_throughput_bound(oryon):
-    """A documented limitation (see the README). Fails if it spreads to another kernel, or is fixed."""
-    assert {key for key, row in oryon.items() if sweep.below_floor(row)} == {
-        ("7 16k stride", "aligned_16k"), ("7 16k stride", "aligned + 64 B each")}
+def test_no_row_runs_faster_than_its_throughput_bound(oryon):
+    assert [key for key, row in oryon.items() if sweep.below_floor(row)] == []
+
+
+def test_l2_streaming_stores_run_at_the_l2_bound(oryon):
+    row = oryon["3 streaming", "saxpy 4 MiB"]
+    assert row["bottleneck"] == "l2_bandwidth" and row["floor"] == pytest.approx(3.0)
+    assert row["cycles_per_iter"] == pytest.approx(3.0, rel=0.01)
+
+
+@pytest.mark.parametrize("variant", ["aligned_16k", "aligned + 64 B each"])
+def test_packed_arrays_beat_16k_conflicting_ones(oryon, variant):
+    packed, conflicting = oryon["7 16k stride", "packed + 64 B pad"], oryon["7 16k stride", variant]
+    assert packed["cycles_per_iter"] < conflicting["cycles_per_iter"]
+    assert not sweep.below_floor(conflicting) and not sweep.below_floor(packed)
 
 
 def test_large_pages_clear_the_dtlb_wall(oryon):
