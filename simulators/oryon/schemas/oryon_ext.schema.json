@@ -13,7 +13,9 @@
     "dram",
     "llvm",
     "frontend",
-    "backend"
+    "backend",
+    "memory",
+    "regimes"
   ],
   "properties": {
     "sku": {
@@ -482,6 +484,165 @@
                 "minItems": 2,
                 "maxItems": 2
               }
+            }
+          }
+        }
+      }
+    },
+    "memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "l2_latency_ramp",
+        "l1_dtlb_ways",
+        "l2_tlb_ways",
+        "l2_tlb_coalesce",
+        "large_page_kib",
+        "page_walkers",
+        "stlf_merge_cycles",
+        "boundary_load_cycles",
+        "single_core_dram_gbs"
+      ],
+      "properties": {
+        "l2_latency_ramp": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "low_kib",
+            "low_cycles",
+            "high_kib",
+            "high_cycles"
+          ],
+          "properties": {
+            "low_kib": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "low_cycles": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "high_kib": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "high_cycles": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "l1_dtlb_ways": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "l2_tlb_ways": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "l2_tlb_coalesce": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "large_page_kib": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "page_walkers": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "stlf_merge_cycles": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "boundary_load_cycles": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "single_core_dram_gbs": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "regimes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arm64ec",
+        "coherence_ns"
+      ],
+      "properties": {
+        "arm64ec": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "target_triple",
+            "gprs",
+            "neon_registers",
+            "reserved_gprs",
+            "icall_check_cycles"
+          ],
+          "properties": {
+            "target_triple": {
+              "type": "string"
+            },
+            "gprs": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "neon_registers": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "reserved_gprs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "icall_check_cycles": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "coherence_ns": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "intra_cluster",
+            "adjacent_cluster",
+            "distant_cluster"
+          ],
+          "properties": {
+            "intra_cluster": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "adjacent_cluster": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "distant_cluster": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
             }
           }
         }

@@ -14,7 +14,8 @@ SPU_REASON = {"RAW_DEP": "raw_hazard", "PORT_CONTENTION": "pipe_conflict", "LSU_
               "LSQ_FULL": "sync", "BRANCH_LIMIT": "sync", "LDQ_FULL": "sync", "STQ_FULL": "sync",
               "RS_IXU_FULL": "sync", "RS_VXU_FULL": "sync", "RS_LSU_FULL": "sync", "ISSUE_WIDTH": "pipe_conflict",
               "L1D_MISS_L2": "ls_busy", "L2_MISS_SLC": "ls_busy", "DRAM_MISS": "ls_busy", "L1_DTLB_MISS": "ls_busy",
-              "STLF_64B_FAIL": "ls_busy", "PAGE_16K_CROSS": "ls_busy"}
+              "STLF_64B_FAIL": "ls_busy", "PAGE_16K_CROSS": "ls_busy",
+              "L1D_CONFLICT_MISS": "ls_busy", "STLF_MERGE_FAIL": "ls_busy"}
 
 
 def _spes(trace):

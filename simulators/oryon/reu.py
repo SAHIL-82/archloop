@@ -10,11 +10,14 @@ from simulators.oryon import branch, ifu
 from simulators.oryon.backend import OryonBackEnd
 
 LABEL = "Oryon core study (ideal L1D), not a prediction"
-UNMODELED = [
-    "data caches, store forwarding and DTLB: every access hits L1",
-    "ITLB refill cost",
-    "internal branches are taken as never taken; the closing branch as always taken",
-    "the report's bottleneck field comes from the shared analytical model, not the Oryon back end",
+MEMORY_LABEL = "Oryon core and memory study, not a prediction"
+_FRONT = ["ITLB refill cost", "internal branches are taken as never taken; the closing branch as always taken"]
+UNMODELED = ["data caches, store forwarding and DTLB: every access hits L1", *_FRONT]
+MEMORY_UNMODELED = [
+    "other cores: no coherence traffic, shared-cache contention or shared bandwidth",
+    "the 0x8154 correlation/replay prefetcher; only linear strides are prefetched",
+    "physical page placement: caches are indexed with virtual addresses",
+    *_FRONT,
 ]
 
 
@@ -64,13 +67,17 @@ def loop_stream(instructions: list, iterations: int, base: int = 0x10000) -> lis
     return body * iterations
 
 
-def simulate_loop(loop, profile: dict, iterations: int = 16) -> StudyResult:
-    """`loop` is a parser Loop or instruction list already tagged by `oryon.decode`."""
+def simulate_loop(loop, profile: dict, iterations: int = None, memory=None) -> StudyResult:
+    """`loop` is a parser Loop or instruction list already tagged by `oryon.decode`.
+
+    memory: an `oryon.memory.OryonOracle`; without one every access hits L1.
+    """
     instructions = getattr(loop, "instructions", loop)
+    iterations = iterations or (memory.default_iterations if memory else 16)
     unit = ifu.FetchUnit(profile)
     delays = [unit.step(item) for item in loop_stream(instructions, iterations)]
     gate = _Gate(delays, unit.mispredict_cycles)
     back_end = OryonBackEnd(profile)
-    sim = ooo_sim.simulate(loop, profile, iterations=iterations, fetch_gate=gate, backend=back_end)
-    sim.unmodeled = list(UNMODELED)
-    return StudyResult(LABEL, sim, unit.stats, back_end)
+    sim = ooo_sim.simulate(loop, profile, iterations=iterations, oracle=memory, fetch_gate=gate, backend=back_end)
+    sim.unmodeled = list(MEMORY_UNMODELED if memory else UNMODELED)
+    return StudyResult(MEMORY_LABEL if memory else LABEL, sim, unit.stats, back_end)

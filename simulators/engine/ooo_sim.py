@@ -189,7 +189,8 @@ def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=Non
     if backend:
         static = backend.expand(static)
 
-    table, stores, dyns = model.RenameTable(), model.StoreQueue(trace, profile), []
+    table, dyns = model.RenameTable(), []
+    stores = backend.store_queue(trace, profile) if backend else model.StoreQueue(trace, profile)
     for iteration in range(iterations):
         for uop in static:
             dyn = _Dyn(len(dyns), iteration, uop)
@@ -306,7 +307,8 @@ def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=Non
                     for name in access.causes:
                         stall(name, dyn, access.extra_latency)
                 if dyn.forward_fail:
-                    stall(dyn.forward_fail, dyn, profile["memory"]["stlf_rules"]["multi_store_cross_64b_fail_cycles"])
+                    stall(dyn.forward_fail, dyn, stores.fail_cycles(dyn.forward_fail) if backend
+                          else profile["memory"]["stlf_rules"]["multi_store_cross_64b_fail_cycles"])
             dyn.issued_at, dyn.done_at = cycle, cycle + latency
             emit("issue", "issue", dyn, pipe=port, slot=issued)
             emit("pipe", "stage_enter", dyn, pipe=port, stage=1, latency=latency)
@@ -364,7 +366,10 @@ def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=Non
     half = iterations // 2
     per_iter = (finished[-1] - finished[half - 1]) / (iterations - half)
     total_instructions = len(instructions) * iterations
-    steady = analytical.analyze(loop, profile, memory=getattr(oracle, "stats", None), trace=trace)
+    # A backend classifies its own bottleneck: its traces are indexed by cracked uops, which the
+    # analytical model does not build.
+    bottleneck = "unclassified" if backend else \
+        analytical.analyze(loop, profile, memory=getattr(oracle, "stats", None), trace=trace).binding_bottleneck
     header = {"schema": "archloop-sim-trace", "version": 1, "profile": profile["id"], "cores": 1,
               "ports": [{"index": p["index"], "id": p["id"]} for p in ports]}
     report = [{
@@ -372,7 +377,7 @@ def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=Non
         "ipc": round(total_instructions / cycle, 3), "cpi": round(cycle / total_instructions, 3),
         "dispatch_rate": round(sum(d.uop.slots for d in dyns) / cycle, 3),
         "breakdown": [{"name": name, "count": count} for name, count in breakdown.most_common()],
-        "single": [], "bottleneck": steady.binding_bottleneck,
+        "single": [], "bottleneck": bottleneck,
     }]
     return SimResult(
         profile=profile["id"], cycles=cycle, iterations=iterations, cycles_per_iter=round(per_iter, 4),

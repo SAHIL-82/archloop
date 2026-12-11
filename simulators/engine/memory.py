@@ -246,9 +246,11 @@ class MemoryStats:
 class CacheHierarchyOracle:
     """Warms the hierarchy on one pass of the address trace, measures a second, then serves the simulator."""
 
+    model_class = CacheModel  # a processor with a different hierarchy overrides this
+
     def __init__(self, profile: dict, trace):
         self.trace = trace
-        self.model = CacheModel(profile)
+        self.model = self.model_class(profile)
         self.l1_latency = profile["memory"]["load_to_use_cycles"]["alu"]
         repeats = -(-64 // trace.period)
         iterations = trace.period * repeats

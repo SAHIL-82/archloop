@@ -10,6 +10,7 @@ from collections import Counter
 from dataclasses import replace
 
 from simulators.oryon import schedule
+from simulators.oryon.memory import OryonStoreQueue
 
 _STRUCTURE = re.compile(r"^(LD|ST)[1-4](One|Two|Three|Four|Rv|i\d)")
 _PIPE = re.compile(r"^ORYONP(\d+)")
@@ -29,6 +30,7 @@ class OryonBackEnd:
         self.paired = {name: {index[a]: index[b] for a, b in pairs} for name, pairs in spec["paired_ports"].items()}
         self.profile = profile
         self.info = {}  # static uop index -> (needs a store-data port, partner map or None)
+        self.origin = {}  # static uop index -> (uncracked uop index, byte offset into its access)
         self.occupancy, self.steered, self.queue = Counter(), Counter(), {}  # queue: seq -> pipe
         self.peak = Counter()  # pool name, "ldq" or "stq" -> most entries held
 
@@ -46,11 +48,18 @@ class OryonBackEnd:
     def expand(self, static: list) -> list:
         out = []
         for uop in static:
+            offset = 0
             for part, needs_data, partner in self._crack(uop):
                 part.index = len(out)
                 self.info[part.index] = (needs_data, partner)
+                # an atomic's load and store parts touch the same bytes; structure parts follow on
+                self.origin[part.index] = (uop.index, 0 if uop.is_load and uop.is_store else offset)
+                offset += part.read_bytes + part.write_bytes
                 out.append(part)
         return out
+
+    def store_queue(self, trace, profile: dict):
+        return OryonStoreQueue(trace, profile)
 
     def _crack(self, uop):
         """[(uop, needs a store-data port, partner map)] for one engine uop."""

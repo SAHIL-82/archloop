@@ -106,6 +106,11 @@ marked `lifecycle: "stub"`: hidden from `list_profiles()` unless `include_stubs=
   where every departure from LLVM is tagged `quirk`, `spec` or `estimate`. Data accesses are ideal L1
   hits, so `reu.simulate_loop` is a core study, not a prediction.
 - `python3 -m simulators.oryon.scripts.mca_side_by_side` compares microkernels with `llvm-mca`.
+- Phase 4: `oryon/memory.py` (L1D with conflict-miss detection, inclusive L2, victim SLC, DRAM, TLBs,
+  store forwarding), `traces.py`, `roofline.py` and `regimes.py` (clock modes, ARM64EC, coherence
+  warnings). `oryon.engine.evaluate(source, working_set_bytes=...)` is the internal end-to-end entry
+  point. Addresses are synthesized or supplied; array placement is the `layout` argument. Nothing is
+  validated against hardware.
 - `oryon/data/llvm/` holds LLVM's `AArch64SchedOryon.td` (tag and hash in `SOURCE.json`).
 - `python3 -I simulators/oryon/scripts/extract_oryon_sched.py --td simulators/oryon/data/llvm/AArch64SchedOryon.td --out simulators/oryon/data/sched`
   regenerates `data/sched/oryon_1.json`.
