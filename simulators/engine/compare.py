@@ -28,12 +28,53 @@ class WorkUnknown(ValueError):
     """Elements per iteration cannot be established; pass work_per_iter."""
 
 
-def _counter_step(loop):
-    """k for a loop closed by `subs r, r, #k; b.ne`, else None."""
+# Conditions on which a loop goes round again, and the ones on which it leaves.
+_STAY = ("ne", "lo", "cc", "lt", "ls", "le")
+_LEAVE = ("eq", "hs", "cs", "ge", "hi", "gt")
+_AGNOSTIC = {"and", "orr", "eor", "bic", "orn", "bif", "bit", "bsl", "mov", "mvn", "not"}
+# Every vector operand of these has the lane width of the arrangement. Widening and narrowing
+# operations are left out on purpose: their arrangement says nothing certain about the input.
+_SAME_WIDTH = {"add", "sub", "mul", "mla", "mls", "neg", "abs", "addp", "smax", "smin", "umax", "umin",
+               "cmeq", "cmgt", "cmge", "cmhi", "cmhs", "cmlt", "cmle", "cmtst", "shl", "sshr", "ushr", "sshl",
+               "ushl", "ssra", "usra", "sqadd", "uqadd", "sqsub", "uqsub", "fadd", "fsub", "fmul", "fdiv",
+               "fmla", "fmls", "fneg", "fabs", "fsqrt", "fmax", "fmin", "fmaxnm", "fminnm", "faddp", "fcmeq",
+               "fcmgt", "fcmge", "fcmlt", "fcmle"}
+_LANE_BYTES = {"b": 1, "h": 2, "s": 4, "d": 8}
+
+
+def _control(loop):
+    """(index of the flag setter that closes the loop, condition, stays-on-it) or None.
+
+    Either the back edge is conditional, or the loop is rotated: it ends in `b` and has exactly one
+    conditional branch out. Schedulers may put other instructions between the flags and the branch.
+    """
     body = loop.instructions
-    if len(body) < 2 or body[-1].mnemonic != "b.ne" or body[-2].mnemonic != "subs":
+    if not body:
         return None
-    ops = body[-2].operands
+    at = len(body) - 1
+    if body[at].mnemonic == "b":
+        inside = {block.label for block in loop.blocks}
+        exits = [n for n, i in enumerate(body)
+                 if i.is_branch and i.mnemonic.startswith(("b.", "cb", "tb")) and i.operands[-1] not in inside]
+        if len(exits) != 1:
+            return None
+        at = exits[0]
+    flags = [n for n, i in enumerate(body[:at]) if "nzcv" in i.dst_regs]
+    if not body[at].mnemonic.startswith("b.") or not flags:
+        return None
+    return flags[-1], body[at].mnemonic[2:], at == len(body) - 1
+
+
+def _counter_step(loop):
+    """k for a loop closed by `subs r, r, #k` and a test for zero, else None."""
+    control = _control(loop)
+    if not control:
+        return None
+    flag, condition, stays = control
+    ins = loop.instructions[flag]
+    ops = ins.operands
+    if ins.mnemonic != "subs" or condition != ("ne" if stays else "eq"):
+        return None
     return int(ops[2][1:], 0) if len(ops) == 3 and ops[0] == ops[1] and ops[2].startswith("#") else None
 
 
@@ -49,15 +90,15 @@ def _immediate_add(ins, reg=None):
 
 def _compared_counter(loop):
     """(register, k) for a loop closed by `cmp` + conditional branch on a counter stepped by k."""
-    body = loop.instructions
-    if len(body) < 3 or body[-1].mnemonic not in ("b.ne", "b.lo", "b.cc", "b.lt"):
+    body, control = loop.instructions, _control(loop)
+    if not control:
         return None
-    flags = [n for n, i in enumerate(body) if "nzcv" in i.dst_regs]
-    if not flags or body[flags[-1]].mnemonic != "cmp":
+    flag, condition, stays = control
+    if body[flag].mnemonic != "cmp" or condition not in (_STAY if stays else _LEAVE):
         return None
     found = set()
-    for reg in body[flags[-1]].src_regs:
-        writes = [(n, i) for n, i in enumerate(body[:flags[-1]]) if reg in i.dst_regs]
+    for reg in body[flag].src_regs:
+        writes = [(n, i) for n, i in enumerate(body[:flag]) if reg in i.dst_regs]
         if not writes:
             continue  # the loop-invariant limit
         step = _immediate_add(writes[-1][1])
@@ -71,8 +112,11 @@ def _compared_counter(loop):
     return found.pop() if len(found) == 1 else None
 
 
-def _address_advances(loop, counter, step):
-    """Bytes each load/store address moves per iteration, or None if any movement is unclear."""
+def _address_advances(loop, counter=None, step=None):
+    """[(load or store, bytes its address moves per iteration)] for the moving ones.
+
+    None if any movement is unclear.
+    """
     def advance(reg):
         if reg == counter:
             return step
@@ -100,23 +144,81 @@ def _address_advances(loop, counter, step):
                 return None
             base += index << (int(shift[1]) if shift else 0)
         if base:
-            moves.append(base)
+            moves.append((ins, base))
     return moves
 
 
-def _induction_stride(loop):
+def _lane_widths(body, at):
+    """Lane widths in bytes seen by whoever consumes (load) or produces (store) the vectors of body[at]."""
+    ins, widths = body[at], set()
+    order = body[at + 1:] + body[:at]  # one trip round the loop, starting after the access
+
+    def note(other):
+        if other.mnemonic in _SAME_WIDTH and other.arrangement:
+            widths.add(_LANE_BYTES.get(other.arrangement[-1]))
+
+    if ins.is_load:
+        live = {r for r in ins.dst_regs if r.startswith("v")}
+        for other in order:
+            reads = live.intersection(other.src_regs)
+            if reads:
+                note(other)
+            if reads and other.mnemonic in _AGNOSTIC:
+                live.update(other.dst_regs)
+            else:
+                live.difference_update(other.dst_regs)
+    else:
+        wanted = {r for r in ins.src_regs if r.startswith("v") and r not in ins.address_regs}
+        for other in reversed(order):
+            writes = wanted.intersection(other.dst_regs)
+            if not writes:
+                continue
+            wanted -= writes
+            note(other)
+            if other.mnemonic in _AGNOSTIC:
+                wanted.update(r for r in other.src_regs if r.startswith("v"))
+    return widths
+
+
+def _element_bytes(body, ins):
+    """Width of one element moved by a load or store, or None."""
+    if re.match(r"(?:ld|st)[234]", ins.mnemonic):
+        return None  # interleaved structures
+    if re.match(r"(?:ld|st)1", ins.mnemonic):
+        return _LANE_BYTES.get((ins.arrangement or "?")[-1])
+    registers = 2 if ins.mnemonic in ("ldp", "stp", "ldnp", "stnp", "ldpsw") else 1
+    if ins.operands[0][0] in "wx":
+        return ins.access_bytes // registers
+    widths = _lane_widths(body, next(n for n, i in enumerate(body) if i is ins))
+    return widths.pop() if len(widths) == 1 else None
+
+
+def _simd_lanes(loop):
+    """Elements per iteration from how far each address moves and how wide its elements are.
+
+    Every moving load and store must agree on the count.
+    """
+    counts = set()
+    for ins, moved in _address_advances(loop) or []:
+        width = _element_bytes(loop.instructions, ins)
+        if not width or moved % width:
+            return None
+        counts.add(moved // width)
+    return counts.pop() if len(counts) == 1 else None
+
+
+def _counter_stride(loop, vector):
     """Elements per iteration read from the loop counter, or None if that cannot be trusted.
 
     Without vector instructions a `subs`-closed counter is taken as is. Otherwise the counter
     may count vectors or bytes rather than elements, so every advancing address must move by a
     whole number of bytes per counted step; with SIMD, by less than one 16 byte register.
     """
-    vector = any(i.arrangement for i in loop.instructions)
     step = _counter_step(loop)
     if step is not None and not vector:
         return step
     if step is not None:
-        counter = loop.instructions[-2].dst_regs[0]
+        counter = loop.instructions[_control(loop)[0]].dst_regs[0]
     elif found := _compared_counter(loop):
         counter, step = found
     else:
@@ -124,14 +226,30 @@ def _induction_stride(loop):
     moves = _address_advances(loop, counter, step)
     if step < 2 or not moves:
         return None
-    for moved in moves:
+    for _, moved in moves:
         if moved % step or (vector and moved // step >= 16):
             return None
-    # A counter stepping by the access size with 1 byte per step is a byte offset.
-    widest = max(i.access_bytes for i in loop.instructions if i.is_load or i.is_store)
-    if widest > 1 and all(moved == step for moved in moves):
-        return None
+    # A counter stepping by the access size with 1 byte per step is a byte offset, and one
+    # that is itself a base address is a pointer: both count bytes.
+    accesses = [i for i in loop.instructions if i.is_load or i.is_store]
+    if max(i.access_bytes for i in accesses) > 1:
+        if all(moved == step for _, moved in moves) or any(i.address_regs[0] == counter for i, _ in moves):
+            return None
     return step
+
+
+def _has_simd(loop):
+    return any(i.arrangement for i in loop.instructions)
+
+
+def _induction_stride(loop):
+    """(elements per iteration, source) from the loop's own instructions, or None."""
+    vector = _has_simd(loop)
+    if stride := _counter_stride(loop, vector):
+        return stride, "loop counter"
+    if vector and (lanes := _simd_lanes(loop)):
+        return lanes, "SIMD lanes"
+    return None
 
 
 def work_per_iteration(loop, remarks: str):
@@ -147,6 +265,12 @@ def work_per_iteration(loop, remarks: str):
             entry["vector"] = max(entry.get("vector", 0), int(m[1]))
         elif m := re.search(r"unrolled loop by a factor of (\d+)", message):
             entry["unroll"] = int(m[1])
+    # An unroll factor alone counts copies of the source body, not elements: in a SIMD loop
+    # (hand-written intrinsics, or a remark about the scalar tail) read the instructions instead.
+    if factors and _has_simd(loop) and not any("vector" in e for e in factors.values()):
+        if found := _induction_stride(loop):
+            return found
+        raise WorkUnknown("loop holds SIMD instructions but remarks give only an unroll factor")
     step = _counter_step(loop)
     if len(factors) > 1:
         raise WorkUnknown("several loops were transformed; cannot tell which one is hot")
@@ -156,8 +280,8 @@ def work_per_iteration(loop, remarks: str):
         if step is not None and step != work:
             raise WorkUnknown(f"compiler remarks imply {work} elements but the loop counter steps by {step}")
         return work, "compiler remarks"
-    if stride := _induction_stride(loop):
-        return stride, "loop counter"
+    if found := _induction_stride(loop):
+        return found
     raise WorkUnknown("no vectorizer remarks (hand-written SIMD or unusual loop shape)")
 
 
