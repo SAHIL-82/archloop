@@ -123,8 +123,11 @@ def _execute(instruction, registers):
     return None
 
 
-def symbolic_trace(loop, profile: dict, working_set_bytes: int, seed: int = 0) -> AddressTrace:
-    """Each base pointer gets its own array of working_set_bytes / arrays, walked cyclically."""
+def symbolic_trace(loop, profile: dict, working_set_bytes: int, seed: int = 0, place=None) -> AddressTrace:
+    """Each base pointer gets its own array of working_set_bytes / arrays, walked cyclically.
+
+    place(number, base registers, array bytes) -> base address, for models where array placement matters.
+    """
     if getattr(loop, "depth", 0) > 1:
         raise TraceUnknown("nested loops: outer-loop order (e.g. tiling) is invisible here; use the native tracer")
     instructions = getattr(loop, "instructions", loop)
@@ -171,7 +174,8 @@ def symbolic_trace(loop, profile: dict, working_set_bytes: int, seed: int = 0) -
     if size < 128:
         raise TraceUnknown("working set too small for this loop")
     page = profile["memory"]["page_size_kb"] * 1024
-    bases = {key: (number + 1) * ((size // page + 2) * page) for number, key in enumerate(arrays)}
+    bases = {key: place(number, key, size) if place else (number + 1) * ((size // page + 2) * page)
+             for number, key in enumerate(arrays)}
 
     periods = [max(1, size // abs(stride)) for _, _, stride in plan.values() if stride]
     irregular = any(stride is None for _, _, stride in plan.values())

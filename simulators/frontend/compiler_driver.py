@@ -11,6 +11,8 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from simulators.oryon.toolchain import cross_flags
+
 log = logging.getLogger(__name__)
 
 BASE_FLAGS = ["-std=c++17", "-O3", "-ffast-math", "-S"]
@@ -75,6 +77,9 @@ def check_flags(flags, profile: dict) -> None:
             raise ForbiddenFlagError(f"{flag} is forbidden for {profile['id']}")
         if apple and (flag.startswith("-march=armv9") or "+sve" in flag):
             raise ForbiddenFlagError(f"{flag} would emit SVE, which Apple P-cores cannot run outside streaming mode")
+        if profile["family"] == "snapdragon" and (
+                flag.startswith("-march=armv9") or any(f in flag for f in ("+sve", "+sme", "+memtag"))):
+            raise ForbiddenFlagError(f"{flag}: Oryon has no SVE, SME or MTE")
         if flag.startswith("-mcpu="):
             raise ForbiddenFlagError(f"{flag}: the target CPU comes from the profile")
 
@@ -91,8 +96,10 @@ def compile_kernel(source: str, profile: dict, extra_flags=(), timeout: float = 
     with tempfile.TemporaryDirectory(prefix="archloop-sim-") as tmp:
         src = Path(tmp) / "kernel.cpp"
         src.write_text(source)
-        cmd = [clang, *BASE_FLAGS, f"-mcpu={mcpu}", "-target", profile["isa"]["target_triple"],
-               *extra_flags, "-o", "-", str(src)]
+        triple = profile["isa"]["target_triple"]
+        features = "".join(f"+{f}" for f in profile["isa"].get("mcpu_features", ()))
+        cmd = [clang, *BASE_FLAGS, f"-mcpu={mcpu}{features}", "-target", triple,
+               *cross_flags(profile), *extra_flags, "-o", "-", str(src)]
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=tmp)
         except subprocess.TimeoutExpired as exc:

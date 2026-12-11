@@ -1,0 +1,4187 @@
+{
+ "groups": {
+  "ORYONFP0": {
+   "buffer_size": 48,
+   "members": [
+    "ORYONP12FP0"
+   ]
+  },
+  "ORYONFP01": {
+   "buffer_size": 96,
+   "members": [
+    "ORYONP12FP0",
+    "ORYONP13FP1"
+   ]
+  },
+  "ORYONFP0123": {
+   "buffer_size": 192,
+   "members": [
+    "ORYONP12FP0",
+    "ORYONP13FP1",
+    "ORYONP14FP2",
+    "ORYONP15FP3"
+   ]
+  },
+  "ORYONFP1": {
+   "buffer_size": 48,
+   "members": [
+    "ORYONP14FP2"
+   ]
+  },
+  "ORYONFP2": {
+   "buffer_size": 48,
+   "members": [
+    "ORYONP14FP2"
+   ]
+  },
+  "ORYONFP3": {
+   "buffer_size": 48,
+   "members": [
+    "ORYONP15FP3"
+   ]
+  },
+  "ORYONI0": {
+   "buffer_size": 20,
+   "members": [
+    "ORYONP0"
+   ]
+  },
+  "ORYONI01": {
+   "buffer_size": 40,
+   "members": [
+    "ORYONP0",
+    "ORYONP1"
+   ]
+  },
+  "ORYONI0123": {
+   "buffer_size": 80,
+   "members": [
+    "ORYONP0",
+    "ORYONP1",
+    "ORYONP2",
+    "ORYONP3"
+   ]
+  },
+  "ORYONI012345": {
+   "buffer_size": 120,
+   "members": [
+    "ORYONP0",
+    "ORYONP1",
+    "ORYONP2",
+    "ORYONP3",
+    "ORYONP4",
+    "ORYONP5"
+   ]
+  },
+  "ORYONI2": {
+   "buffer_size": 20,
+   "members": [
+    "ORYONP2"
+   ]
+  },
+  "ORYONI2V": {
+   "buffer_size": 40,
+   "members": [
+    "ORYONI4FP0",
+    "ORYONI5FP1"
+   ]
+  },
+  "ORYONI45": {
+   "buffer_size": 40,
+   "members": [
+    "ORYONP4",
+    "ORYONP5"
+   ]
+  },
+  "ORYONI5": {
+   "buffer_size": 20,
+   "members": [
+    "ORYONP5"
+   ]
+  },
+  "ORYONLD": {
+   "buffer_size": 64,
+   "members": [
+    "ORYONP6",
+    "ORYONP7",
+    "ORYONP8",
+    "ORYONP9"
+   ]
+  },
+  "ORYONST": {
+   "buffer_size": 64,
+   "members": [
+    "ORYONST0",
+    "ORYONST1"
+   ]
+  },
+  "ORYONV2I": {
+   "buffer_size": 96,
+   "members": [
+    "ORYONFP0I4",
+    "ORYONFP1I5"
+   ]
+  }
+ },
+ "inst_rw": [
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ADD(W|X)r(i|r|x)",
+    "^SUB(W|X)r(i|r|x)"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ADD(W|X)rs",
+    "^SUB(W|X)rs"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_I012345_I012345_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ADDS(W|X)r(i|r|x)(64)?",
+    "^SUBS(W|X)r(i|r|x)"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ADDS(W|X)rs",
+    "^SUBS(W|X)rs"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_I0123_I0123_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ADC(W|X)r",
+    "^SBC(W|X)r",
+    "^ADCS(W|X)r",
+    "^SBCS(W|X)r"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I0123"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "ADR",
+    "ADRP"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_2Uops_I01"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^CSEL(W|X)r",
+    "^CSINV(W|X)r",
+    "^CSNEG(W|X)r",
+    "^CSINC(W|X)r"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^CCMP(W|X)(i|r)",
+    "^CCMN(W|X)(i|r)"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I0123"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "B"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_NONE"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "BL"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I01"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "Bcc",
+    "CBZW",
+    "CBZX",
+    "CBNZW",
+    "CBNZX",
+    "TBZW",
+    "TBZX",
+    "TBNZW",
+    "TBNZX"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I01"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "BR",
+    "BLR"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I0"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "RET"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I0"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "BLRAA",
+    "BLRAAZ",
+    "BLRAB",
+    "BLRABZ",
+    "BRAA",
+    "BRAAZ",
+    "BRAB",
+    "BRABZ"
+   ],
+   "writes": [
+    "ORYONWrite_9Cyc_I012"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "RETAA",
+    "RETAB",
+    "ERETAA",
+    "ERETAB"
+   ],
+   "writes": [
+    "ORYONWrite_9Cyc_I012"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LDRAA",
+    "^LDRAB"
+   ],
+   "writes": [
+    "ORYONWrite_7Cyc_3Uops_I2"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ANDS(W|X)r(i|r|x)",
+    "^BICS(W|X)r(i|r|x)"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ANDS(W|X)rs",
+    "^BICS(W|X)rs"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_I0123_I0123_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^AND(W|X)r(i|r|x)",
+    "^EOR(W|X)r(i|r|x)",
+    "^ORR(W|X)r(i|r|x)",
+    "^BIC(W|X)r(i|r|x)",
+    "^EON(W|X)r(i|r|x)",
+    "^ORN(W|X)r(i|r|x)"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^AND(W|X)rs",
+    "^EOR(W|X)rs",
+    "^ORR(W|X)rs",
+    "^BIC(W|X)rs",
+    "^EON(W|X)rs",
+    "^ORN(W|X)rs"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_I012345_I012345_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ASRV(W|X)r",
+    "^LSLV(W|X)r",
+    "^LSRV(W|X)r",
+    "^RORV(W|X)r",
+    "RMIF"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^MOVK(W|X)i",
+    "^MOVN(W|X)i",
+    "^MOVZ(W|X)i",
+    "^SBFM(W|X)ri",
+    "^UBFM(W|X)ri",
+    "^BFM(W|X)ri",
+    "^SXT(W|B|H|X)",
+    "^UXT(H|B)"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "COPY"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^RBIT(W|X)r",
+    "^REV(16|32|64)?(W|X)r"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^SETF8",
+    "^SETF16",
+    "^CFINV"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^CLS(W|X)r$",
+    "^CLZ(W|X)r$",
+    "^EXTR(W|X)rri"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^MADD(W|X)rrr",
+    "^MSUB(W|X)rrr",
+    "^(S|U)MADDLrrr",
+    "^(S|U)MSUBLrrr",
+    "^(S|U)MULHrr"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_I45"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^(S|U)DIVWr"
+   ],
+   "writes": [
+    "ORYONWrite_7Cyc_I2_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^(S|U)DIVXr"
+   ],
+   "writes": [
+    "ORYONWrite_9Cyc_I2_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^CRC32(B|H|W|X)rr",
+    "^CRC32C(B|H|W|X)rr"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_I2"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "PACIA",
+    "PACIB",
+    "PACDA",
+    "PACDB",
+    "PACIZA",
+    "PACIZB",
+    "PACDZA",
+    "PACDZB",
+    "PACGA"
+   ],
+   "writes": [
+    "ORYONWrite_7Cyc_I2"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "AUTIA",
+    "AUTIB",
+    "AUTDA",
+    "AUTDB",
+    "AUTIZA",
+    "AUTIZB",
+    "AUTDZA",
+    "AUTDZB"
+   ],
+   "writes": [
+    "ORYONWrite_7Cyc_I2"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "XPACI",
+    "XPACD"
+   ],
+   "writes": [
+    "ORYONWrite_7Cyc_I2"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDNPDi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDNPQi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDNPSi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDNPWi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDNPXi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPDi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPQi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPSi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPSWi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPWi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPXi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRBui"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRDui"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRHui"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRQui"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSui"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRDl"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRQl"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRWl"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRXl"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDTRBi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDTRHi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDTRWi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDTRXi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDTRSBWi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDTRSBXi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDTRSHWi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDTRSHXi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDTRSWi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPDpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPQpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPSpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPWpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRBpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRDpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRHpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRQpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRWpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRXpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSBWpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSBXpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSBWpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSBXpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSHWpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSHXpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSHWpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSHXpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRBBpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRBBpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRHHpre"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRHHpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPDpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPQpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPSpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPWpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDPXpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRBpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRDpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRHpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRQpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRWpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRXpost"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRBroW"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRDroW"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRHroW"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRHHroW"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRQroW"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSroW"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSHWroW"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSHXroW"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRWroW"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRXroW"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRBroX"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRDroX"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRHHroX"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRHroX"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRQroX"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSroX"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSHWroX"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRSHXroX"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRWroX"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDRXroX"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDURBi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDURBBi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDURDi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDURHi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDURHHi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDURQi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDURSi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDURXi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDURSBWi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDURSBXi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDURSHWi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDURSHXi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "LDURSWi"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STURBi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STURBBi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STURDi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STURHi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STURHHi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STURQi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STURSi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STURWi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STURXi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STTRBi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STTRHi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STTRWi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STTRXi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STNPDi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STNPQi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STNPXi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STNPWi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STPDi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STPQi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STPXi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STPWi"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRBui"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRDui"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRHui"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRQui"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRXui"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRWui"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STPDpre",
+    "STPDpost"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STPSpre",
+    "STPSpost"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STPWpre",
+    "STPWpost"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STPXpre",
+    "STPXpost"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRBpre",
+    "STRBpost"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRBBpre",
+    "STRBBpost"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRDpre",
+    "STRDpost"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRHpre",
+    "STRHpost"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRHHpre",
+    "STRHHpost"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRQpre",
+    "STRQpost"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRSpre",
+    "STRSpost"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRWpre",
+    "STRWpost"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRXpre",
+    "STRXpost"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRBroW",
+    "STRBroX"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRDroW",
+    "STRDroX"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRHroW",
+    "STRHroX"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRHHroW",
+    "STRHHroX"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRQroW",
+    "STRQroX"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRSroW",
+    "STRSroX"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRWroW",
+    "STRWroX"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "STRXroW",
+    "STRXroX"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Onev(8b|4h|2s|1d|16b|8h|4s|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Onev(8b|4h|2s|1d|16b|8h|4s|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Twov(8b|4h|2s|1d)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_3Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Twov(16b|8h|4s|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_2Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Twov(8b|4h|2s|1d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_3Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Twov(16b|8h|4s|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_2Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Threev(8b|4h|2s|1d)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_4Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Threev(16b|8h|4s|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_3Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Threev(8b|4h|2s|1d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_4Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Threev(16b|8h|4s|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_3Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Fourv(8b|4h|2s|1d)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_6Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Fourv(16b|8h|4s|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_4Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Fourv(8b|4h|2s|1d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_6Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Fourv(16b|8h|4s|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_4Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1i(8|16|32|64)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_2Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1i(8|16|32|64)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_2Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Rv(8b|4h|2s|1d|16b|8h|4s|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_2Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD1Rv(8b|4h|2s|1d|16b|8h|4s|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_2Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD2Twov(8b|4h|2s)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_3Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD2Twov(16b|8h|4s|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_4Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD2Twov(8b|4h|2s)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_3Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD2Twov(16b|8h|4s|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_4Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD2i(8|16|32|64)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_3Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD2i(8|16|32|64)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_3Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD2Rv(8b|4h|2s|1d|16b|8h|4s|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_3Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD2Rv(8b|4h|2s|1d|16b|8h|4s|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_3Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD3Threev(8b|4h|2s)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_5Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD3Threev(16b|8h|4s|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_6Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD3Threev(8b|4h|2s)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_5Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD3Threev(16b|8h|4s|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_6Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD3i(8|16|32)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_4Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD3i(64)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_5Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD3i(8|16|32)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_4Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD3i(64)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_5Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD3Rv(8b|4h|2s|16b|8h|4s)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_4Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD3Rv(1d|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_5Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD3Rv(8b|4h|2s|16b|8h|4s)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_4Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD3Rv(1d|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_5Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD4Fourv(8b|4h|2s)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_6Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD4Fourv(16b|8h|4s)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_10Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD4Fourv(2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_8Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD4Fourv(8b|4h|2s)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_6Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD4Fourv(16b|8h|4s)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_10Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD4Fourv(2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_8Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD4i(8|16|32)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_5Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD4i(64)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_6Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD4i(8|16|32)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_5Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD4i(64)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_6Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD4Rv(8b|4h|2s|16b|8h|4s)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_5Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD4Rv(1d|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_6Uops_LD"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD4Rv(8b|4h|2s|16b|8h|4s)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_5Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^LD4Rv(1d|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_6Uops_LD_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST1Onev(8b|4h|2s|1d|16b|8h|4s|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST1Onev(8b|4h|2s|1d|16b|8h|4s|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST1Twov(8b|4h|2s|1d|16b|8h|4s|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_2Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST1Twov(8b|4h|2s|1d|16b|8h|4s|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_2Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST1Threev(8b|4h|2s|1d|16b|8h|4s|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_3Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST1Threev(8b|4h|2s|1d|16b|8h|4s|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_3Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST1Fourv(8b|4h|2s|1d|16b|8h|4s|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_4Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST1Fourv(8b|4h|2s|1d|16b|8h|4s|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_4Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST1i(8|16|32|64)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_2Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST1i(8|16|32|64)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_2Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST2Twov(8b|4h|2s)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_2Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST2Twov(16b|8h|4s|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_4Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST2Twov(8b|4h|2s)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_2Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST2Twov(16b|8h|4s|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_4Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST2i(8|16|32|64)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_2Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST2i(8|16|32|64)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_2Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST3Threev(8b|4h|2s)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_4Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST3Threev(16b|8h|4s|2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_6Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST3Threev(8b|4h|2s)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_4Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST3Threev(16b|8h|4s|2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_6Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST3i(8|16|32)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_2Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST3i(64)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_4Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST3i(8|16|32)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_2Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST3i(64)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_4Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST4Fourv(8b|4h|2s)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_5Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST4Fourv(16b|8h|4s)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_10Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST4Fourv(2d)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_8Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST4Fourv(8b|4h|2s)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_5Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST4Fourv(16b|8h|4s)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_10Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST4Fourv(2d)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_8Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST4i(8|16|32)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_3Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST4i(64)$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_4Uops_ST"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST4i(8|16|32)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_3Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ST4i(64)_POST$"
+   ],
+   "writes": [
+    "ORYONWrite_1Cyc_4Uops_ST_I012345"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FMOV[HSD][WX]r",
+    "^FMOVDXHighr"
+   ],
+   "writes": [
+    "ORYONWrite_I2V_4Cyc_I45"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^[SU]CVTF[SU][XW][HSD]ri"
+   ],
+   "writes": [
+    "ORYONWrite_I2V_7Cyc_I45"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FMOV[WX][HSD]r",
+    "FMOVXDHighr"
+   ],
+   "writes": [
+    "ORYONWrite_V2I_3Cyc_FP01"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FCVT[AMNPZ][SU][SU][XW][HSD]r"
+   ],
+   "writes": [
+    "ORYONWrite_V2I_6Cyc_FP01"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FMOV[HSD]r"
+   ],
+   "writes": [
+    "ORYONWrite_V2V_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FMOV[HSD]i"
+   ],
+   "writes": [
+    "ORYONWrite_V2V_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FJCVTZS"
+   ],
+   "writes": [
+    "ORYONWrite_V2V_6Cyc_FP01"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FCVT[HSD][HSD]r",
+    "^FRINT(A|I|M|N|P|X|Z)(Sr|Dr)"
+   ],
+   "writes": [
+    "ORYONWrite_V2V_3Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FCMP(E)?[HSD]r[ir]"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP01"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FCCMP(E)?[HSD]rr"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP01"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FCSEL"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^(F|FN)MADD",
+    "^(F|FN)MSUB"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^F(ABS|NEG)[SD]r"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FDIVHrr"
+   ],
+   "writes": [
+    "ORYONWrite_7Cyc_FP3"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FDIVSrr"
+   ],
+   "writes": [
+    "ORYONWrite_8Cyc_FP3"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FDIVDrr"
+   ],
+   "writes": [
+    "ORYONWrite_10Cyc_FP3"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FSQRTHr"
+   ],
+   "writes": [
+    "ORYONWrite_8Cyc_FP3_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FSQRTSr"
+   ],
+   "writes": [
+    "ORYONWrite_10Cyc_FP3_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FSQRTDr"
+   ],
+   "writes": [
+    "ORYONWrite_13Cyc_FP3_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^DUPv.+lane"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^DUPv.+gpr"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_2Uops_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^INSv.+lane"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^INSv.+gpr"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_2Uops_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FMOVv"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^[SU]MOVv"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ADDv",
+    "^SUBv",
+    "^BIFv",
+    "^BITv",
+    "^BSLv",
+    "^ANDv",
+    "^BICv",
+    "^EORv",
+    "^ORRv",
+    "^ORNv"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FABDv",
+    "^FADDv",
+    "^FSUBv"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FDIVv.*16$"
+   ],
+   "writes": [
+    "ORYONWrite_6Cyc_FP3"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FDIVv.*32$"
+   ],
+   "writes": [
+    "ORYONWrite_7Cyc_FP3"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FDIVv.*64$"
+   ],
+   "writes": [
+    "ORYONWrite_9Cyc_FP3"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FMUL(X)?v",
+    "^FRECPSv",
+    "^FRSQRTSv"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^MLAv",
+    "^MLSv",
+    "^MULv",
+    "^PMULv",
+    "UABAv"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "SABAv",
+    "SABDv",
+    "^(SH|UH)(ADD|SUB)v",
+    "^S(MAX|MIN)v",
+    "^(SQ|UQ)(ADD|SUB)v",
+    "^(SQ|SQR|UQ|UQR)SHLv",
+    "^(SR|UR)HADDv",
+    "^(SR|UR)SHLv",
+    "^UABDv",
+    "^U(MAX|MIN)v"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^CMEQv",
+    "^CMGEv",
+    "^CMGTv",
+    "^CMLEv",
+    "^CMLTv",
+    "^CMHIv",
+    "^CMHSv",
+    "^FCMEQv",
+    "^FCMGEv",
+    "^FCMGTv",
+    "^FCMLEv",
+    "^FCMLTv",
+    "^FACGEv",
+    "^FACGTv"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ADDHNv",
+    "^SUBHNv",
+    "^RADDHNv",
+    "^RSUBHNv",
+    "^SABD(L|L2)v",
+    "^UABD(L|L2)v",
+    "^(S|U)(ADD|SUB)(L|L2|W|W2)v"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^PMUL(L|L2)v",
+    "^SABA(L|L2)v",
+    "^(S|U|SQ)(MLA|MSL|MUL)(L|L2)v"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ABSv",
+    "^CLSv",
+    "^CLZv",
+    "^CNTv",
+    "^NEGv",
+    "^NOTv",
+    "^RBITv",
+    "^REV(16|32|64)v",
+    "^SQ(ABS|NEG)v",
+    "^SQ(XT|XTU)(N|N2)v",
+    "^(SU|US)QADDv",
+    "^UQXT(N|N2)v",
+    "^XTN2?v"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FCVT(L|L2|N|N2|XN|XN2)v",
+    "^FRINT[AIMNPXZ]v",
+    "^FRSQRTEv",
+    "^(S|U)ADALPv",
+    "^(S|U)ADDLPv"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^URECPEv",
+    "^URSQRTEv",
+    "^FRECPEv",
+    "^FRECPXv"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_FP0"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FSQRTv.*16$"
+   ],
+   "writes": [
+    "ORYONWrite_8Cyc_FP3_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FSQRTv.*32$"
+   ],
+   "writes": [
+    "ORYONWrite_10Cyc_FP3_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FSQRTv.*64$"
+   ],
+   "writes": [
+    "ORYONWrite_13Cyc_FP3_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FMLAv",
+    "^FMLSv"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^SQDMULHv",
+    "^SQRD(MLA|MLS|MUL)Hv"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^EXTv",
+    "^TRN(1|2)v",
+    "^UZP(1|2)v",
+    "^ZIP(1|2)v"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^MOVIv",
+    "^MVNIv"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^RSHR(N|N2)v",
+    "^SHLv",
+    "^(SHL|SHR)(N|N2)v",
+    "^SLIv",
+    "^(SQ|SQR)SHR(U)?(N|N2)v",
+    "^(UQ|UQR)SHR(N|N2)v",
+    "^SQSHLUv",
+    "^SRIv",
+    "^(S|SR|U|UR)SHRv",
+    "^(S|SR|U|UR)SRAv",
+    "^(S|U)SHL(L|L2)v"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ADDVv",
+    "^(FMAX|FMIN)(V|NMV)v",
+    "^(S|U)ADDLVv",
+    "^(S|U)(MAX|MIN)Vv"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^ADDPv",
+    "^FADDPv",
+    "^(FMAX|FMIN)(NMP|P)v",
+    "^(S|U)(MIN|MAX)Pv"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^(U|S)DOTv"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "TBLv8i8One",
+    "TBLv16i8One",
+    "TBXv8i8One",
+    "TBXv16i8One",
+    "TBLv8i8Two",
+    "TBLv16i8Two"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "TBLv8i8Three",
+    "TBLv16i8Three",
+    "TBLv8i8Four",
+    "TBLv16i8Four"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_FP0123_FP0123_FP0123_RC"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "TBXv8i8Two",
+    "TBXv16i8Two"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_FP0123_FP0123_RC"
+   ]
+  },
+  {
+   "kind": "instrs",
+   "patterns": [
+    "TBXv8i8Three",
+    "TBXv16i8Three",
+    "TBXv8i8Four",
+    "TBXv16i8Four"
+   ],
+   "writes": [
+    "ORYONWrite_6Cyc_FP0123_FP0123_FP0123_FP0123_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^FCADDv",
+    "^FCMLAv"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^AES[DE]",
+    "^SM3(TT1|TT2)(A|B)"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^AESI?MC",
+    "^EOR3",
+    "^RAX1",
+    "^XAR",
+    "^BCAX",
+    "^SM3SS1",
+    "^SM3PART(W1|W2)"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^SM4E",
+    "^SM4EKEY"
+   ],
+   "writes": [
+    "ORYONWrite_5Cyc_FP1"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^SHA1(H|SU0|SU1)",
+    "^SHA256SU0",
+    "^SHA512(SU0|SU1)"
+   ],
+   "writes": [
+    "ORYONWrite_2Cyc_FP1"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^SHA256SU1",
+    "^SHA512(H|H2)"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_FP1"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^SHA1(C|P|M)",
+    "^SHA256(H|H2)"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_FP1_RC4"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^(S|U|US)MMLA$"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_FP0123_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^BFMMLA$"
+   ],
+   "writes": [
+    "ORYONWrite_8Cyc_FP0123_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^BFMLAL(B|T)"
+   ],
+   "writes": [
+    "ORYONWrite_8Cyc_FP0123_RC"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^(US|SU)DOTv"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^BF(16)?DOTv"
+   ],
+   "writes": [
+    "ORYONWrite_4Cyc_FP0123"
+   ]
+  },
+  {
+   "kind": "instregex",
+   "patterns": [
+    "^BFCVT(N|N2)?$"
+   ],
+   "writes": [
+    "ORYONWrite_3Cyc_FP0123"
+   ]
+  }
+ ],
+ "model": {
+  "CompleteModel": 1,
+  "IssueWidth": 14,
+  "LoadLatency": 4,
+  "LoopMicroOpBufferSize": 16,
+  "MicroOpBufferSize": 376,
+  "MispredictPenalty": 13,
+  "PostRAScheduler": 1
+ },
+ "resources": {
+  "ORYONFP0I4": {
+   "super": null,
+   "super_declared": [],
+   "units": 1
+  },
+  "ORYONFP1I5": {
+   "super": null,
+   "super_declared": [],
+   "units": 1
+  },
+  "ORYONI4FP0": {
+   "super": null,
+   "super_declared": [],
+   "units": 1
+  },
+  "ORYONI5FP1": {
+   "super": null,
+   "super_declared": [],
+   "units": 1
+  },
+  "ORYONP0": {
+   "super": null,
+   "super_declared": [],
+   "units": 1
+  },
+  "ORYONP1": {
+   "super": null,
+   "super_declared": [],
+   "units": 1
+  },
+  "ORYONP10SD0": {
+   "super": "ORYONST0",
+   "super_declared": [
+    "ORYONST0"
+   ],
+   "units": 1
+  },
+  "ORYONP11SD1": {
+   "super": "ORYONST1",
+   "super_declared": [
+    "ORYONST1"
+   ],
+   "units": 1
+  },
+  "ORYONP12FP0": {
+   "super": "ORYONFP0I4",
+   "super_declared": [
+    "ORYONI4FP0",
+    "ORYONFP0I4"
+   ],
+   "units": 1
+  },
+  "ORYONP13FP1": {
+   "super": "ORYONFP1I5",
+   "super_declared": [
+    "ORYONI5FP1",
+    "ORYONFP1I5"
+   ],
+   "units": 1
+  },
+  "ORYONP14FP2": {
+   "super": null,
+   "super_declared": [],
+   "units": 1
+  },
+  "ORYONP15FP3": {
+   "super": null,
+   "super_declared": [],
+   "units": 1
+  },
+  "ORYONP2": {
+   "super": null,
+   "super_declared": [],
+   "units": 1
+  },
+  "ORYONP3": {
+   "super": null,
+   "super_declared": [],
+   "units": 1
+  },
+  "ORYONP4": {
+   "super": "ORYONFP0I4",
+   "super_declared": [
+    "ORYONI4FP0",
+    "ORYONFP0I4"
+   ],
+   "units": 1
+  },
+  "ORYONP5": {
+   "super": "ORYONFP1I5",
+   "super_declared": [
+    "ORYONI5FP1",
+    "ORYONFP1I5"
+   ],
+   "units": 1
+  },
+  "ORYONP6": {
+   "super": "ORYONST0",
+   "super_declared": [
+    "ORYONST0"
+   ],
+   "units": 1
+  },
+  "ORYONP7": {
+   "super": "ORYONST0",
+   "super_declared": [
+    "ORYONST0"
+   ],
+   "units": 1
+  },
+  "ORYONP8": {
+   "super": "ORYONST1",
+   "super_declared": [
+    "ORYONST1"
+   ],
+   "units": 1
+  },
+  "ORYONP9": {
+   "super": "ORYONST1",
+   "super_declared": [
+    "ORYONST1"
+   ],
+   "units": 1
+  },
+  "ORYONST0": {
+   "super": null,
+   "super_declared": [],
+   "units": 1
+  },
+  "ORYONST1": {
+   "super": null,
+   "super_declared": [],
+   "units": 1
+  }
+ },
+ "schema_version": 1,
+ "source_file": "llvm/lib/Target/AArch64/AArch64SchedOryon.td",
+ "source_sha256": "c78424477a2347600c52ae3d16cf2b1025f145386f005021731ec712bcc1a73b",
+ "writes": {
+  "ORYONWrite_10Cyc_FP3": {
+   "latency": 10,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP3"
+   ]
+  },
+  "ORYONWrite_10Cyc_FP3_RC": {
+   "latency": 10,
+   "num_micro_ops": 1,
+   "release_at_cycles": [
+    2
+   ],
+   "resources": [
+    "ORYONFP3"
+   ]
+  },
+  "ORYONWrite_13Cyc_FP3_RC": {
+   "latency": 13,
+   "num_micro_ops": 1,
+   "release_at_cycles": [
+    2
+   ],
+   "resources": [
+    "ORYONFP3"
+   ]
+  },
+  "ORYONWrite_1Cyc_10Uops_ST": {
+   "latency": 1,
+   "num_micro_ops": 10,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST"
+   ]
+  },
+  "ORYONWrite_1Cyc_10Uops_ST_I012345": {
+   "latency": 1,
+   "num_micro_ops": 10,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_1Cyc_2Uops_I01": {
+   "latency": 1,
+   "num_micro_ops": 2,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONI01"
+   ]
+  },
+  "ORYONWrite_1Cyc_2Uops_ST": {
+   "latency": 1,
+   "num_micro_ops": 2,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST"
+   ]
+  },
+  "ORYONWrite_1Cyc_2Uops_ST_I012345": {
+   "latency": 1,
+   "num_micro_ops": 2,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_1Cyc_3Uops_ST": {
+   "latency": 1,
+   "num_micro_ops": 3,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST"
+   ]
+  },
+  "ORYONWrite_1Cyc_3Uops_ST_I012345": {
+   "latency": 1,
+   "num_micro_ops": 3,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_1Cyc_4Uops_ST": {
+   "latency": 1,
+   "num_micro_ops": 4,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST"
+   ]
+  },
+  "ORYONWrite_1Cyc_4Uops_ST_I012345": {
+   "latency": 1,
+   "num_micro_ops": 4,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_1Cyc_5Uops_ST": {
+   "latency": 1,
+   "num_micro_ops": 5,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST"
+   ]
+  },
+  "ORYONWrite_1Cyc_5Uops_ST_I012345": {
+   "latency": 1,
+   "num_micro_ops": 5,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_1Cyc_6Uops_ST": {
+   "latency": 1,
+   "num_micro_ops": 6,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST"
+   ]
+  },
+  "ORYONWrite_1Cyc_6Uops_ST_I012345": {
+   "latency": 1,
+   "num_micro_ops": 6,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_1Cyc_8Uops_ST": {
+   "latency": 1,
+   "num_micro_ops": 8,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST"
+   ]
+  },
+  "ORYONWrite_1Cyc_8Uops_ST_I012345": {
+   "latency": 1,
+   "num_micro_ops": 8,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_1Cyc_I0": {
+   "latency": 1,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONI0"
+   ]
+  },
+  "ORYONWrite_1Cyc_I01": {
+   "latency": 1,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONI01"
+   ]
+  },
+  "ORYONWrite_1Cyc_I0123": {
+   "latency": 1,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONI0123"
+   ]
+  },
+  "ORYONWrite_1Cyc_I012345": {
+   "latency": 1,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_1Cyc_I012345_I012345": {
+   "latency": 1,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONI012345",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_1Cyc_NONE": {
+   "latency": 1,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": []
+  },
+  "ORYONWrite_1Cyc_ST": {
+   "latency": 1,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST"
+   ]
+  },
+  "ORYONWrite_1Cyc_ST_I012345": {
+   "latency": 1,
+   "num_micro_ops": 3,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONST",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_2Cyc_FP01": {
+   "latency": 2,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP01"
+   ]
+  },
+  "ORYONWrite_2Cyc_FP0123": {
+   "latency": 2,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP0123"
+   ]
+  },
+  "ORYONWrite_2Cyc_FP1": {
+   "latency": 2,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP1"
+   ]
+  },
+  "ORYONWrite_2Cyc_I012345_I012345_RC": {
+   "latency": 2,
+   "num_micro_ops": 1,
+   "release_at_cycles": [
+    2,
+    2
+   ],
+   "resources": [
+    "ORYONI012345",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_2Cyc_I0123_I0123_RC": {
+   "latency": 2,
+   "num_micro_ops": 1,
+   "release_at_cycles": [
+    2,
+    2
+   ],
+   "resources": [
+    "ORYONI0123",
+    "ORYONI0123"
+   ]
+  },
+  "ORYONWrite_3Cyc_2Uops_FP0123": {
+   "latency": 3,
+   "num_micro_ops": 2,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP0123"
+   ]
+  },
+  "ORYONWrite_3Cyc_FP0": {
+   "latency": 3,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP0"
+   ]
+  },
+  "ORYONWrite_3Cyc_FP0123": {
+   "latency": 3,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP0123"
+   ]
+  },
+  "ORYONWrite_3Cyc_FP1": {
+   "latency": 3,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP1"
+   ]
+  },
+  "ORYONWrite_3Cyc_I2": {
+   "latency": 3,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONI2"
+   ]
+  },
+  "ORYONWrite_3Cyc_I45": {
+   "latency": 3,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONI45"
+   ]
+  },
+  "ORYONWrite_3Cyc_I45_I45_RC": {
+   "latency": 3,
+   "num_micro_ops": 1,
+   "release_at_cycles": [
+    2,
+    2
+   ],
+   "resources": [
+    "ORYONI45",
+    "ORYONI45"
+   ]
+  },
+  "ORYONWrite_4Cyc_FP0123": {
+   "latency": 4,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP0123"
+   ]
+  },
+  "ORYONWrite_4Cyc_FP0123_FP0123_FP0123_RC": {
+   "latency": 4,
+   "num_micro_ops": 3,
+   "release_at_cycles": [
+    3,
+    3,
+    3
+   ],
+   "resources": [
+    "ORYONFP0123",
+    "ORYONFP0123",
+    "ORYONFP0123"
+   ]
+  },
+  "ORYONWrite_4Cyc_FP0123_FP0123_RC": {
+   "latency": 4,
+   "num_micro_ops": 2,
+   "release_at_cycles": [
+    2,
+    2
+   ],
+   "resources": [
+    "ORYONFP0123",
+    "ORYONFP0123"
+   ]
+  },
+  "ORYONWrite_4Cyc_FP0123_RC": {
+   "latency": 4,
+   "num_micro_ops": 1,
+   "release_at_cycles": [
+    2
+   ],
+   "resources": [
+    "ORYONFP0123"
+   ]
+  },
+  "ORYONWrite_4Cyc_FP1_RC4": {
+   "latency": 4,
+   "num_micro_ops": 1,
+   "release_at_cycles": [
+    4
+   ],
+   "resources": [
+    "ORYONFP1"
+   ]
+  },
+  "ORYONWrite_4Cyc_LD": {
+   "latency": 4,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD"
+   ]
+  },
+  "ORYONWrite_4Cyc_LD_I012345": {
+   "latency": 4,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_5Cyc_10Uops_LD": {
+   "latency": 5,
+   "num_micro_ops": 10,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD"
+   ]
+  },
+  "ORYONWrite_5Cyc_10Uops_LD_I012345": {
+   "latency": 5,
+   "num_micro_ops": 10,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_5Cyc_2Uops_LD": {
+   "latency": 5,
+   "num_micro_ops": 2,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD"
+   ]
+  },
+  "ORYONWrite_5Cyc_2Uops_LD_I012345": {
+   "latency": 5,
+   "num_micro_ops": 2,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_5Cyc_3Uops_LD": {
+   "latency": 5,
+   "num_micro_ops": 3,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD"
+   ]
+  },
+  "ORYONWrite_5Cyc_3Uops_LD_I012345": {
+   "latency": 5,
+   "num_micro_ops": 3,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_5Cyc_4Uops_LD": {
+   "latency": 5,
+   "num_micro_ops": 4,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD"
+   ]
+  },
+  "ORYONWrite_5Cyc_4Uops_LD_I012345": {
+   "latency": 5,
+   "num_micro_ops": 4,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_5Cyc_5Uops_LD": {
+   "latency": 5,
+   "num_micro_ops": 5,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD"
+   ]
+  },
+  "ORYONWrite_5Cyc_5Uops_LD_I012345": {
+   "latency": 5,
+   "num_micro_ops": 5,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_5Cyc_6Uops_LD": {
+   "latency": 5,
+   "num_micro_ops": 6,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD"
+   ]
+  },
+  "ORYONWrite_5Cyc_6Uops_LD_I012345": {
+   "latency": 5,
+   "num_micro_ops": 6,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_5Cyc_8Uops_LD": {
+   "latency": 5,
+   "num_micro_ops": 8,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD"
+   ]
+  },
+  "ORYONWrite_5Cyc_8Uops_LD_I012345": {
+   "latency": 5,
+   "num_micro_ops": 8,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_5Cyc_FP1": {
+   "latency": 5,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP1"
+   ]
+  },
+  "ORYONWrite_5Cyc_LD": {
+   "latency": 5,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD"
+   ]
+  },
+  "ORYONWrite_5Cyc_LD_I012345": {
+   "latency": 5,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONLD",
+    "ORYONI012345"
+   ]
+  },
+  "ORYONWrite_6Cyc_FP0123_FP0123_FP0123_FP0123_RC": {
+   "latency": 6,
+   "num_micro_ops": 4,
+   "release_at_cycles": [
+    6,
+    6,
+    6,
+    6
+   ],
+   "resources": [
+    "ORYONFP0123",
+    "ORYONFP0123",
+    "ORYONFP0123",
+    "ORYONFP0123"
+   ]
+  },
+  "ORYONWrite_6Cyc_FP3": {
+   "latency": 6,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP3"
+   ]
+  },
+  "ORYONWrite_7Cyc_3Uops_I2": {
+   "latency": 7,
+   "num_micro_ops": 3,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONI2"
+   ]
+  },
+  "ORYONWrite_7Cyc_FP3": {
+   "latency": 7,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP3"
+   ]
+  },
+  "ORYONWrite_7Cyc_I2": {
+   "latency": 7,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONI2"
+   ]
+  },
+  "ORYONWrite_7Cyc_I2_RC": {
+   "latency": 7,
+   "num_micro_ops": 1,
+   "release_at_cycles": [
+    2
+   ],
+   "resources": [
+    "ORYONI2"
+   ]
+  },
+  "ORYONWrite_8Cyc_FP0123_RC": {
+   "latency": 8,
+   "num_micro_ops": 1,
+   "release_at_cycles": [
+    2
+   ],
+   "resources": [
+    "ORYONFP0123"
+   ]
+  },
+  "ORYONWrite_8Cyc_FP3": {
+   "latency": 8,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP3"
+   ]
+  },
+  "ORYONWrite_8Cyc_FP3_RC": {
+   "latency": 8,
+   "num_micro_ops": 1,
+   "release_at_cycles": [
+    2
+   ],
+   "resources": [
+    "ORYONFP3"
+   ]
+  },
+  "ORYONWrite_9Cyc_FP3": {
+   "latency": 9,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP3"
+   ]
+  },
+  "ORYONWrite_9Cyc_I012": {
+   "latency": 9,
+   "num_micro_ops": 3,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONI2",
+    "ORYONI01"
+   ]
+  },
+  "ORYONWrite_9Cyc_I2_RC": {
+   "latency": 9,
+   "num_micro_ops": 1,
+   "release_at_cycles": [
+    2
+   ],
+   "resources": [
+    "ORYONI2"
+   ]
+  },
+  "ORYONWrite_I2V_4Cyc_I45": {
+   "latency": 4,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONI2V"
+   ]
+  },
+  "ORYONWrite_I2V_7Cyc_I45": {
+   "latency": 7,
+   "num_micro_ops": 2,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONI2V"
+   ]
+  },
+  "ORYONWrite_V2I_3Cyc_FP01": {
+   "latency": 3,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONV2I"
+   ]
+  },
+  "ORYONWrite_V2I_6Cyc_FP01": {
+   "latency": 6,
+   "num_micro_ops": 2,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONV2I"
+   ]
+  },
+  "ORYONWrite_V2V_2Cyc_FP0123": {
+   "latency": 2,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP0123"
+   ]
+  },
+  "ORYONWrite_V2V_3Cyc_FP0123": {
+   "latency": 3,
+   "num_micro_ops": 1,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP0123"
+   ]
+  },
+  "ORYONWrite_V2V_6Cyc_FP01": {
+   "latency": 6,
+   "num_micro_ops": 3,
+   "release_at_cycles": null,
+   "resources": [
+    "ORYONFP0123"
+   ]
+  }
+ }
+}

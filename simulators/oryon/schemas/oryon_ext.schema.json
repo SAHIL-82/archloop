@@ -1,0 +1,697 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "archloop/simulators/oryon_ext.schema.json",
+  "title": "Oryon extension block",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sku",
+    "topology",
+    "clocks_ghz",
+    "features",
+    "geometry",
+    "dram",
+    "llvm",
+    "frontend",
+    "backend",
+    "memory",
+    "regimes",
+    "error_budget",
+    "calibration_disclosure"
+  ],
+  "properties": {
+    "sku": {
+      "type": "string"
+    },
+    "topology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cores",
+        "clusters",
+        "cores_per_cluster",
+        "efficiency_cores",
+        "smt"
+      ],
+      "properties": {
+        "cores": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "clusters": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cores_per_cluster": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "efficiency_cores": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "smt": {
+          "type": "boolean"
+        }
+      }
+    },
+    "clocks_ghz": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "boost_1_2_core",
+        "all_core",
+        "sustained_ultrabook"
+      ],
+      "properties": {
+        "boost_1_2_core": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "all_core": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sustained_ultrabook": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "features": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base_arch",
+        "enabled",
+        "disabled"
+      ],
+      "properties": {
+        "base_arch": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "disabled": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "geometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decode_width",
+        "rename_width",
+        "retire_width",
+        "rob_entries",
+        "l1d_way_stride_kib",
+        "l2_inclusive",
+        "l2_scope"
+      ],
+      "properties": {
+        "decode_width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rename_width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "retire_width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rob_entries": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "l1d_way_stride_kib": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "l2_inclusive": {
+          "type": "boolean"
+        },
+        "l2_scope": {
+          "enum": [
+            "core",
+            "cluster",
+            "chip"
+          ]
+        }
+      }
+    },
+    "dram": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "peak_gbs",
+        "sustained_gbs"
+      ],
+      "properties": {
+        "peak_gbs": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sustained_gbs": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "llvm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mcpu",
+        "sched_model",
+        "sched_data",
+        "issue_width",
+        "micro_op_buffer",
+        "buffer_sizes"
+      ],
+      "properties": {
+        "mcpu": {
+          "type": "string"
+        },
+        "sched_model": {
+          "type": "string"
+        },
+        "sched_data": {
+          "type": "string"
+        },
+        "issue_width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "micro_op_buffer": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "buffer_sizes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "frontend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fetch",
+        "btb",
+        "phr",
+        "tage",
+        "indirect",
+        "ras_entries"
+      ],
+      "properties": {
+        "fetch": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "window_instructions",
+            "page_bytes",
+            "page_split_cycles",
+            "l1i_sets",
+            "l1i_ways",
+            "l1i_miss_line_cycles",
+            "itlb_entries",
+            "itlb_ways"
+          ],
+          "properties": {
+            "window_instructions": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page_bytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page_split_cycles": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "l1i_sets": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "l1i_ways": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "l1i_miss_line_cycles": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "itlb_entries": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "itlb_ways": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "btb": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "entries",
+            "ways",
+            "decode_redirect_cycles"
+          ],
+          "properties": {
+            "entries": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "ways": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "decode_redirect_cycles": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "phr": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "phrt_bits",
+            "phrb_bits",
+            "shift"
+          ],
+          "properties": {
+            "phrt_bits": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "phrb_bits": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "shift": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "tage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tables",
+            "tag_bits",
+            "counter_bits",
+            "base_entries"
+          ],
+          "properties": {
+            "tables": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ways",
+                  "index_bits",
+                  "phrt_bits",
+                  "phrb_bits"
+                ],
+                "properties": {
+                  "ways": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "index_bits": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "phrt_bits": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "phrb_bits": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            },
+            "tag_bits": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "counter_bits": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "base_entries": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "indirect": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sets",
+            "ways"
+          ],
+          "properties": {
+            "sets": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "ways": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "ras_entries": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "backend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "issue_width",
+        "micro_op_buffer",
+        "pools",
+        "store_data_ports",
+        "paired_ports"
+      ],
+      "properties": {
+        "issue_width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "micro_op_buffer": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "pipes",
+              "entries_per_pipe",
+              "stall"
+            ],
+            "properties": {
+              "name": {
+                "enum": [
+                  "ixu",
+                  "vxu",
+                  "lsu"
+                ]
+              },
+              "pipes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "entries_per_pipe": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "stall": {
+                "enum": [
+                  "RS_IXU_FULL",
+                  "RS_VXU_FULL",
+                  "RS_LSU_FULL"
+                ]
+              }
+            }
+          }
+        },
+        "store_data_ports": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "paired_ports": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ORYONV2I",
+            "ORYONI2V"
+          ],
+          "properties": {
+            "ORYONV2I": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "ORYONI2V": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        }
+      }
+    },
+    "memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "l2_latency_ramp",
+        "l1_dtlb_ways",
+        "l2_tlb_ways",
+        "l2_tlb_coalesce",
+        "large_page_kib",
+        "page_walkers",
+        "stlf_merge_cycles",
+        "boundary_load_cycles",
+        "single_core_dram_gbs"
+      ],
+      "properties": {
+        "l2_latency_ramp": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "low_kib",
+            "low_cycles",
+            "high_kib",
+            "high_cycles"
+          ],
+          "properties": {
+            "low_kib": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "low_cycles": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "high_kib": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "high_cycles": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "l1_dtlb_ways": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "l2_tlb_ways": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "l2_tlb_coalesce": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "large_page_kib": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "page_walkers": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "stlf_merge_cycles": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "boundary_load_cycles": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "single_core_dram_gbs": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "regimes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arm64ec",
+        "coherence_ns"
+      ],
+      "properties": {
+        "arm64ec": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "target_triple",
+            "gprs",
+            "neon_registers",
+            "reserved_gprs",
+            "icall_check_cycles"
+          ],
+          "properties": {
+            "target_triple": {
+              "type": "string"
+            },
+            "gprs": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "neon_registers": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "reserved_gprs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "icall_check_cycles": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "coherence_ns": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "intra_cluster",
+            "adjacent_cluster",
+            "distant_cluster"
+          ],
+          "properties": {
+            "intra_cluster": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "adjacent_cluster": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "distant_cluster": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        }
+      }
+    },
+    "error_budget": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "regime",
+          "label",
+          "error_pct"
+        ],
+        "properties": {
+          "regime": {
+            "enum": [
+              "l1_compute",
+              "l2_tiled",
+              "dram_irregular",
+              "multicore_sustained"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "error_pct": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "calibration_disclosure": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

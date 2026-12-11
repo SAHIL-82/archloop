@@ -43,7 +43,9 @@ def test_profiles_are_grouped_by_family():
     assert body["families"][1]["name"] == "Intel / AMD x86-64"
     assert [p["id"] for p in families["Intel / AMD x86-64"]] == [
         "amd_zen4", "amd_zen5", "intel_raptor_cove", "intel_skylake"]
-    assert body["coming_soon"] == ["Snapdragon X Elite", "Mobile ARM"]
+    assert body["families"][2]["name"] == "Snapdragon X Elite"
+    assert [p["id"] for p in families["Snapdragon X Elite"]] == ["oryon_x1e_80_100"]
+    assert body["coming_soon"] == ["Mobile ARM"]
     m3 = families["Apple Silicon"][1]
     assert m3["isa"] == "aarch64" and m3["peak_ghz"] > m3["sustained_ghz"] and m3["calibration"] is None
 

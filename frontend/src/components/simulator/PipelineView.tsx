@@ -1,24 +1,19 @@
 import { useState } from 'react'
-import { Card, Mono } from '../ui/ui'
+import { Bar, Card } from '../ui/ui'
 import type { CompareResp, Pipeline } from './api'
+import { StructureGauges } from './OryonPanels'
+
+const ORYON_GROUPS = [
+  { kind: 'int', label: 'IXU P0–P5' },
+  { kind: 'lsu', label: 'LSU P6–P11' },
+  { kind: 'fp_simd', label: 'VXU P12–P15' },
+]
 
 const groups = (x86: boolean) => [
   { kind: 'int', label: 'INT ALUs' },
   { kind: 'lsu', label: 'LSU Load / Store' },
   { kind: 'fp_simd', label: x86 ? 'SSE / AVX FP / SIMD' : '128-bit NEON FP / SIMD' },
 ]
-
-function Bar({ label, value, max, text }: { label: string; value: number; max: number; text: string }) {
-  return (
-    <div className="flex items-center gap-2 text-xs">
-      <span className="w-36 shrink-0 truncate font-mono text-body" title={label}>{label}</span>
-      <span className="h-2 flex-1 overflow-hidden rounded-full bg-ink/10">
-        <span className="block h-full rounded-full bg-accent" style={{ width: `${max ? Math.min(100, (100 * value) / max) : 0}%` }} />
-      </span>
-      <Mono className="w-12 shrink-0 text-right text-ink">{text}</Mono>
-    </div>
-  )
-}
 
 const MAX_ROWS = 32
 const MAX_CYCLES = 90
@@ -94,7 +89,7 @@ export function PipelineView({ result }: { result: CompareResp }) {
         {roof && ` · ${roof.dram_gb_per_s} GB/s DRAM`}
       </p>
       <div className="grid gap-5 lg:grid-cols-3">
-        {groups(result.arch === 'x86_64').map((g) => (
+        {(result.oryon ? ORYON_GROUPS : groups(result.arch === 'x86_64')).map((g) => (
           <div key={g.kind} className="space-y-1">
             <p className="eyebrow mb-1.5">{g.label}</p>
             {p.ports.filter((port) => port.kind === g.kind).map((port) => (
@@ -103,6 +98,7 @@ export function PipelineView({ result }: { result: CompareResp }) {
           </div>
         ))}
       </div>
+      {result.oryon && <StructureGauges structures={result.oryon.structures[side]} />}
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <div className="space-y-1">
           <p className="eyebrow mb-1.5">Stall breakdown (simulated cycles)</p>

@@ -348,6 +348,12 @@
                   "PRF_FP_FULL",
                   "PRF_FLAGS_FULL",
                   "LSQ_FULL",
+                  "LDQ_FULL",
+                  "STQ_FULL",
+                  "RS_IXU_FULL",
+                  "RS_VXU_FULL",
+                  "RS_LSU_FULL",
+                  "ISSUE_WIDTH",
                   "BRANCH_LIMIT",
                   "PORT_CONTENTION",
                   "RAW_DEP",
@@ -358,6 +364,8 @@
                   "DRAM_MISS",
                   "L1_DTLB_MISS",
                   "STLF_64B_FAIL",
+                  "STLF_MERGE_FAIL",
+                  "L1D_CONFLICT_MISS",
                   "PAGE_16K_CROSS"
                 ]
               }

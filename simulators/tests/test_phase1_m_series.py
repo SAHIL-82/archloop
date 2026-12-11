@@ -26,7 +26,7 @@ float dot(const float* a, const float* b, size_t n) {
 # ---- profiles ---------------------------------------------------------------
 
 def test_registry_lists_every_profile():
-    assert loader.list_profiles() == sorted(PROFILE_IDS + X86_IDS)
+    assert loader.list_profiles() == sorted(PROFILE_IDS + X86_IDS + ["oryon_x1e_80_100"])
     assert loader.get_profile("apple-m4")["id"] == "apple_m4_everest"
     with pytest.raises(KeyError, match="apple_m1_firestorm"):
         loader.get_profile("apple-m9")

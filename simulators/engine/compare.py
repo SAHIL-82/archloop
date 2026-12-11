@@ -253,11 +253,18 @@ def _significant(value: float, up: bool) -> float:
     return float(f"{units * step:.2g}")
 
 
+class UnmodeledProcessor(ValueError):
+    """The profile is registered but no engine models it yet."""
+
+
 def profile_at(profile_name: str, clock_mode: str = "peak") -> dict:
     """The profile at its peak clock, or a copy at the thermally sustained clock."""
     if clock_mode not in ("peak", "sustained"):
         raise ValueError("mode must be 'peak' or 'sustained'")
     profile = get_profile(profile_name)
+    if profile.get("lifecycle") == "stub":
+        raise UnmodeledProcessor(f"{profile['id']} is a stub: its execution engine is not wired in yet, "
+                                 "so this engine cannot predict it")
     if clock_mode == "sustained":
         factor = profile["clock"].get("sustained_thermal_factor")
         if not factor:
@@ -295,10 +302,20 @@ def _check_sources(working_set_bytes, address_source, driver):
         raise ValueError("with native tracing the driver sets the working set")
 
 
+def _oryon(profile_name: str):
+    """`oryon.runner` if it models this processor, else None. Imported late: it builds on this module."""
+    if get_profile(profile_name)["family"] != "snapdragon":
+        return None
+    from ..oryon import runner
+    return runner
+
+
 def predict(source: str, profile_name: str, work: int = None, working_set_bytes: int = None,
             address_source: str = "symbolic", driver: str = None, iterations: int = 16,
             clock_mode: str = "peak") -> dict:
     """Predicted cycles per element of one kernel. Arguments as for `compare`."""
+    if _oryon(profile_name):
+        raise UnmodeledProcessor("Oryon has no hardware calibration path; use compare or simulate_kernel")
     _check_sources(working_set_bytes, address_source, driver)
     side = _evaluate(source, profile_at(profile_name, clock_mode), get_profile(BASELINE_PROFILE), work, iterations,
                      working_set_bytes, address_source, driver)
@@ -317,6 +334,9 @@ def predict(source: str, profile_name: str, work: int = None, working_set_bytes:
 def simulate_kernel(source: str, profile_name: str, work: int = None, working_set_bytes: int = None,
                     clock_mode: str = "peak", iterations: int = 16, max_events: int = 600) -> dict:
     """Everything known about one kernel's hot loop, for display. Runs nothing."""
+    if oryon := _oryon(profile_name):
+        return oryon.simulate_kernel(source, profile_name, work=work, working_set_bytes=working_set_bytes,
+                                     clock_mode=clock_mode, max_events=max_events)
     profile = profile_at(profile_name, clock_mode)
     side = _evaluate(source, profile, get_profile(BASELINE_PROFILE), work, iterations, working_set_bytes,
                      "symbolic", None, require_work=False)
@@ -337,15 +357,21 @@ def _rounded(value, digits: int = 4):
     return None if value is None else round(value, digits)
 
 
-def pipeline_view(side: dict, profile: dict, max_events: int = 600) -> dict:
-    """Bounds, port pressure, stalls and the first simulator events of one evaluated kernel."""
-    steady, sim = side["analytical"], side["sim"]
+def timeline_view(sim, max_events: int = 600) -> dict:
+    """The first simulator events and the text of the instructions they belong to."""
     events, instructions = [], {}
     for event in sim.events:
         if event["kind"] not in ("fetch", "rename", "issue", "stall", "stage_enter") or len(events) >= max_events:
             continue
         instructions.setdefault(event["seq"], event["insn"])
         events.append({k: event[k] for k in ("c", "kind", "seq", "pipe", "latency", "reason") if k in event})
+    return {"instructions": [{"seq": seq, "text": text} for seq, text in sorted(instructions.items())],
+            "events": events}
+
+
+def pipeline_view(side: dict, profile: dict, max_events: int = 600) -> dict:
+    """Bounds, port pressure, stalls and the first simulator events of one evaluated kernel."""
+    steady, sim = side["analytical"], side["sim"]
     return {
         "cycles_per_iter": steady.cycles_per_iter,
         "sim_cycles_per_iter": sim.cycles_per_iter,
@@ -358,8 +384,7 @@ def pipeline_view(side: dict, profile: dict, max_events: int = 600) -> dict:
                   for p in profile["ports"]],
         "stalls": sim.stalls,
         "unmodeled": steady.unmodeled,
-        "timeline": {"instructions": [{"seq": seq, "text": text} for seq, text in sorted(instructions.items())],
-                     "events": events},
+        "timeline": timeline_view(sim, max_events),
     }
 
 
@@ -377,6 +402,11 @@ def compare(original_cpp: str, optimized_cpp: str, profile_name: str, work_per_i
     address_source="native": run both kernels via `driver`, which defines `void archloop_run()`.
     """
     _check_sources(working_set_bytes, address_source, driver)
+    if oryon := _oryon(profile_name):
+        if address_source != "symbolic":
+            raise ValueError("Oryon models synthesized addresses only")
+        return oryon.compare(original_cpp, optimized_cpp, profile_name, work_per_iter=work_per_iter,
+                             working_set_bytes=working_set_bytes, clock_mode=clock_mode)
     memory_args = (working_set_bytes, address_source, driver)
     profile, baseline = profile_at(profile_name, clock_mode), get_profile(BASELINE_PROFILE)
     works = work_per_iter or (None, None)

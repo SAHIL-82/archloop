@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { toApiError } from '../../api/client'
 import { type BannerInfo, bannerFromError, Card, ErrorBanner } from '../ui/ui'
-import { type CompareResp, type Mode, type ProfilesResp, simulatorApi } from './api'
+import { type CompareResp, type Mode, type OryonSettings, type ProfilesResp, simulatorApi } from './api'
 import { PipelineView } from './PipelineView'
 import { ProcessorBar, WORKING_SETS } from './ProcessorBar'
 import { SiliconCard } from './SiliconCard'
@@ -11,12 +11,15 @@ function SimulatorPanel({ original, optimized }: { original: string; optimized: 
   const [profileId, setProfileId] = useState('')
   const [workingSet, setWorkingSet] = useState(WORKING_SETS[0].bytes)
   const [mode, setMode] = useState<Mode>('peak')
+  const [oryon, setOryon] = useState<OryonSettings>({ clock_mode: 'boost_1c', abi: 'classic_arm64', large_pages: false })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<BannerInfo | null>(null)
   const [work, setWork] = useState({ original: '', optimized: '' })
   // A result is shown only while the inputs that produced it are still current.
   const [done, setDone] = useState<{ key: string; result: CompareResp } | null>(null)
-  const key = JSON.stringify([profileId, workingSet, mode, original, optimized])
+  const snapdragon = profiles?.families.some((f) => f.profiles.some((p) => p.id === profileId && p.arch_group === 'snapdragon'))
+  const settings = snapdragon ? oryon : undefined
+  const key = JSON.stringify([profileId, workingSet, snapdragon ? settings : mode, original, optimized])
   const needsWork = !!error?.message.includes('work_per_iter')
 
   useEffect(() => {
@@ -34,7 +37,8 @@ function SimulatorPanel({ original, optimized }: { original: string; optimized: 
     const counts: [number, number] = [Number(work.original), Number(work.optimized)]
     try {
       const result = await simulatorApi.compare({
-        profile_id: profileId, original_cpp: original, optimized_cpp: optimized, working_set_bytes: workingSet, mode,
+        profile_id: profileId, original_cpp: original, optimized_cpp: optimized, working_set_bytes: workingSet,
+        mode: settings ? 'peak' : mode, ...settings,
         work_per_iter: counts.every((n) => Number.isInteger(n) && n > 0) ? counts : undefined,
       })
       setDone({ key, result })
@@ -50,7 +54,8 @@ function SimulatorPanel({ original, optimized }: { original: string; optimized: 
     <div className="space-y-5">
       <Card title="Silicon Simulator — predicts timing, runs no code">
         <ProcessorBar profiles={profiles} profileId={profileId} onProfile={setProfileId}
-          workingSet={workingSet} onWorkingSet={setWorkingSet} mode={mode} onMode={setMode} />
+          workingSet={workingSet} onWorkingSet={setWorkingSet} mode={mode} onMode={setMode}
+          oryon={oryon} onOryon={setOryon} />
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <button type="button" className="btn btn-primary" disabled={busy || !profileId} onClick={() => void run()}>
             {busy ? 'Simulating…' : 'Test Run'}

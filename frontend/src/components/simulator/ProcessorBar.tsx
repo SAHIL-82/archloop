@@ -1,5 +1,6 @@
-import { Badge } from '../ui/ui'
-import type { Mode, ProfilesResp } from './api'
+import { Badge, Toggle } from '../ui/ui'
+import type { Mode, OryonSettings, ProfilesResp } from './api'
+import { RegimeControls } from './OryonPanels'
 
 export const WORKING_SETS = [
   { bytes: 32 * 1024, label: '32 KiB L1' },
@@ -7,34 +8,20 @@ export const WORKING_SETS = [
   { bytes: 64 * 1024 * 1024, label: '64 MiB DRAM' },
 ]
 
-function Toggle<T extends string | number>({ label, value, options, onChange }: {
-  label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void
-}) {
-  return (
-    <fieldset className="min-w-0">
-      <legend className="eyebrow mb-1.5">{label}</legend>
-      <div className="flex flex-wrap gap-1">
-        {options.map((o) => (
-          <button key={o.value} type="button" aria-pressed={o.value === value}
-            className={`btn btn-sm ${o.value === value ? 'btn-primary' : 'btn-secondary'}`} onClick={() => onChange(o.value)}>
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  )
-}
+const ORYON_GHZ = { boost_1c: 4.0, all_core_peak: 3.4, sustained_ultrabook: 2.7 }
 
-export function ProcessorBar({ profiles, profileId, onProfile, workingSet, onWorkingSet, mode, onMode }: {
+export function ProcessorBar({ profiles, profileId, onProfile, workingSet, onWorkingSet, mode, onMode, oryon, onOryon }: {
   profiles: ProfilesResp | null
   profileId: string; onProfile: (id: string) => void
   workingSet: number; onWorkingSet: (bytes: number) => void
   mode: Mode; onMode: (m: Mode) => void
+  oryon: OryonSettings; onOryon: (s: OryonSettings) => void
 }) {
   const families = (profiles?.families ?? [])
     .map((f) => ({ ...f, profiles: f.profiles.filter((p) => !p.reference) }))
     .filter((f) => f.profiles.length > 0)
   const selected = families.flatMap((f) => f.profiles).find((p) => p.id === profileId)
+  const snapdragon = selected?.arch_group === 'snapdragon'
   return (
     <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
       <label className="min-w-56">
@@ -44,7 +31,7 @@ export function ProcessorBar({ profiles, profileId, onProfile, workingSet, onWor
             <optgroup key={f.name} label={f.name}>
               {f.profiles.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.core}{p.calibration ? ' ✓ measured' : p.arch_group === 'x86_64' ? ' · estimate' : ''}
+                  {p.core}{p.calibration ? ' ✓ measured' : p.arch_group === 'x86_64' || p.arch_group === 'snapdragon' ? ' · estimate' : ''}
                 </option>
               ))}
             </optgroup>
@@ -55,17 +42,21 @@ export function ProcessorBar({ profiles, profileId, onProfile, workingSet, onWor
         </select>
         {selected && (
           <span className="mt-1 block font-mono text-xs text-mute">
-            {selected.isa} · {mode === 'sustained' && selected.sustained_ghz ? selected.sustained_ghz : selected.peak_ghz} GHz
+            {selected.isa} · {snapdragon ? ORYON_GHZ[oryon.clock_mode]
+              : mode === 'sustained' && selected.sustained_ghz ? selected.sustained_ghz : selected.peak_ghz} GHz
           </span>
         )}
         {selected?.arch_group === 'x86_64' && (
           <Badge tone="warn" className="mt-1">Model Estimate — Uncalibrated</Badge>
         )}
+        {snapdragon && <Badge tone="warn" className="mt-1">Model Estimate — Unvalidated</Badge>}
       </label>
       <Toggle label="Working set" value={workingSet} onChange={onWorkingSet}
         options={WORKING_SETS.map((w) => ({ value: w.bytes, label: w.label }))} />
-      <Toggle label="Clock" value={mode} onChange={onMode}
-        options={[{ value: 'peak', label: 'Peak' }, { value: 'sustained', label: 'Sustained' }]} />
+      {snapdragon ? <RegimeControls value={oryon} onChange={onOryon} /> : (
+        <Toggle label="Clock" value={mode} onChange={onMode}
+          options={[{ value: 'peak', label: 'Peak' }, { value: 'sustained', label: 'Sustained' }]} />
+      )}
     </div>
   )
 }

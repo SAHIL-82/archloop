@@ -1,5 +1,6 @@
 import { Badge, Card, Mono } from '../ui/ui'
 import type { Advisory, CompareResp } from './api'
+import { ErrorBudget, HazardBadges } from './OryonPanels'
 
 function verdict(r: CompareResp) {
   if (r.directional_confidence === 'WithinNoise') return { tone: 'neutral' as const, text: 'Within Modeling Noise' }
@@ -92,10 +93,14 @@ export function SiliconCard({ result }: { result: CompareResp }) {
             </p>
             <p className="mt-1 text-xs text-mute">LLVM schedules recent Apple cores with a 2013 A7 model.</p>
           </div>
+        ) : result.oryon ? (
+          <HazardBadges items={result.oryon.hazards} />
         ) : (
           <Advisories items={result.advisories ?? []} />
         )}
       </div>
+
+      {result.oryon && <ErrorBudget oryon={result.oryon} />}
 
       {!result.advisories && result.memory_warnings.length > 0 && (
         <p className="mt-3 text-sm text-warn">{result.memory_warnings.join(', ')}</p>
