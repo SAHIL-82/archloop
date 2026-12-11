@@ -45,7 +45,7 @@ def evaluate(source: str = None, working_set_bytes: int = None, clock_mode: str 
         raise ValueError("give exactly one of source and asm")
     remarks, warnings = "", []
     if asm is None:
-        compiled = compiler_driver.compile_kernel(source, profile, extra_flags=compare.REMARK_FLAGS)
+        compiled = compiler_driver.compile_kernel(source, profile, extra_flags=compare.ANALYSIS_FLAGS)
         asm, remarks, warnings = compiled.asm, compiled.stderr, compiled.warnings
     blocks = decode.parse(asm, profile)
     loop = aarch64_parser.hot_loop(blocks)
@@ -60,6 +60,7 @@ def evaluate(source: str = None, working_set_bytes: int = None, clock_mode: str 
         "coherence_warnings": regimes.coherence_warnings(source, loop, profile),
         "hazards": [], "advisories": [], "disclosures": [],
         "loop": loop, "remarks": remarks, "compiler_warnings": warnings,
+        "lines": compare.hot_loop_lines(asm, loop),
     }
     try:
         oracle = None
@@ -74,6 +75,8 @@ def evaluate(source: str = None, working_set_bytes: int = None, clock_mode: str 
                 result["disclosures"].append(PREFETCHER_NOTE)
             oracle = memory.OryonOracle(profile, trace, footprint, large_pages, contiguous_pages)
         study = reu.simulate_loop(loop, profile, iterations=_window(oracle), memory=oracle)
+    except trace_gen.AddressUnderivable:
+        raise  # the caller can still time the loop with every access in L1
     except (model.UnmodeledInstruction, trace_gen.TraceUnknown) as error:
         return {**result, "status": "unmodeled", "reason": str(error)}
 

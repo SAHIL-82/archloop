@@ -286,6 +286,8 @@ def compare(req: CompareReq):
             work_per_iter=tuple(req.work_per_iter) if req.work_per_iter else None, **settings)
         card = result["verification_card"]
         extra = {"trace": result["trace"]} if req.include_trace else {}
+        if result.get("approximations"):  # absent when the model made none
+            extra["approximations"] = result["approximations"]
         if _is_x86(profile):
             extra.update(arch="x86_64", calibration_badge=X86_BADGE, advisories=result["advisories"],
                          hazards={"before": result["original"]["hazards"], "after": result["optimized"]["hazards"]},

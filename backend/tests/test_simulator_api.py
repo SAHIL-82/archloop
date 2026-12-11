@@ -138,3 +138,32 @@ def test_existing_routes_are_still_registered():
     paths = set(app.openapi()["paths"])
     assert {"/api/system", "/api/baseline", "/api/optimize", "/api/custom_cpp", "/api/execute",
             "/api/history", "/api/failures"} <= paths
+
+
+NESTED = """#include <cstddef>
+void blur(float* __restrict out, const float* __restrict in, std::size_t rows, std::size_t cols) {
+    for (std::size_t r = 1; r + 1 < rows; ++r)
+        for (std::size_t c = 1; c + 1 < cols; ++c)
+            out[r * cols + c] = 0.25f * (in[(r - 1) * cols + c] + in[(r + 1) * cols + c]
+                                         + in[r * cols + c - 1] + in[r * cols + c + 1]);
+}
+"""
+WITH_CALL = ("#include <cstddef>\n#include <cmath>\n"
+             "void f(float* a, std::size_t n) { for (std::size_t i = 0; i < n; ++i) a[i] = std::sin(a[i]); }\n")
+
+
+@needs_clang
+@pytest.mark.parametrize("profile", [M3, "amd_zen4", "intel_skylake", "oryon_x1e_80_100"])
+def test_a_nested_kernel_is_modelled_and_disclosed_on_every_family(profile):
+    r = client.post("/api/simulator/compare", json={
+        "profile_id": profile, "original_cpp": NESTED, "optimized_cpp": NESTED, "working_set_bytes": 4 << 20})
+    assert r.status_code == 200, r.text
+    nested = [a for a in r.json()["approximations"] if a["code"] == "NESTED_LOOP"]
+    assert nested and "outer-loop tiling order is approximated" in nested[0]["message"]
+
+
+@needs_clang
+@pytest.mark.parametrize("profile", [M3, "amd_zen4", "oryon_x1e_80_100"])
+def test_a_call_in_the_hot_loop_is_still_422(profile):
+    r = client.post("/api/simulator/run", json={"profile_id": profile, "cpp_code": WITH_CALL})
+    assert r.status_code == 422 and "cannot model this kernel" in r.json()["error"], r.text

@@ -318,11 +318,18 @@ def test_refusals():
         analyze("mov rax, qword ptr [rax]\ndec rcx\njne .LBB0_1", SKL, working_set_bytes=MIB)
     result, report, _ = analyze("mov rax, qword ptr [rax]\ndec rcx\njne .LBB0_1", SKL)
     assert report is None and any("hazards not checked" in note for note in result.unmodeled)
-    vectors = """typedef double v4 __attribute__((vector_size(32)));
+    # Hand-written SIMD whose lanes the addresses prove (as on AArch64): 32 bytes of doubles is 4.
+    contiguous = """typedef double v4 __attribute__((vector_size(32)));
     void f(v4* __restrict a, long n) {
         #pragma clang loop unroll(disable)
         for (long i = 0; i < n; ++i) a[i] += a[i]; }"""
-    with pytest.raises(mseries.WorkUnknown):
+    assert runner.simulate_kernel(contiguous, SKL)["elements_per_iter"] == 4
+    # Every third vector: the loads skip data, so the count cannot be proved and the caller must give it.
+    vectors = """typedef double v4 __attribute__((vector_size(32)));
+    void f(v4* __restrict a, long n) {
+        #pragma clang loop unroll(disable)
+        for (long i = 0; i < n; ++i) a[3 * i] += a[3 * i]; }"""
+    with pytest.raises(mseries.WorkUnknown, match="work_per_iter"):
         runner.compare(vectors, vectors, SKL)
     assert runner.simulate_kernel(vectors, SKL)["elements_per_iter"] is None
     assert runner.compare(vectors, vectors, SKL, work_per_iter=(4, 4))["speedup"] == 1.0

@@ -20,7 +20,8 @@ function SimulatorPanel({ original, optimized }: { original: string; optimized: 
   const snapdragon = profiles?.families.some((f) => f.profiles.some((p) => p.id === profileId && p.arch_group === 'snapdragon'))
   const settings = snapdragon ? oryon : undefined
   const key = JSON.stringify([profileId, workingSet, snapdragon ? settings : mode, original, optimized])
-  const needsWork = !!error?.message.includes('work_per_iter')
+  const assumedWork = !!done?.result.approximations?.some((a) => a.code === 'PER_ITERATION_ESTIMATE')
+  const needsWork = !!error?.message.includes('work_per_iter') || assumedWork
 
   useEffect(() => {
     simulatorApi.profiles().then((p) => {

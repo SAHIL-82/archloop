@@ -25,6 +25,10 @@ export interface Advisory {
   kind: string; severity: 'warning' | 'info'; message: string; fix: string | null; cycles: number
   side?: 'before' | 'after' | 'both'
 }
+/** Something the model approximated for this kernel (nested loop, assumed element count, ...). */
+export interface Approximation {
+  code: string; severity: 'warning' | 'info'; message: string; side?: 'before' | 'after' | 'both'
+}
 export type Side = 'before' | 'after'
 export interface OryonSettings {
   clock_mode: 'boost_1c' | 'all_core_peak' | 'sustained_ultrabook'
@@ -65,6 +69,8 @@ export interface CompareResp {
   arch?: 'x86_64' | 'aarch64'
   calibration_badge?: string
   advisories?: Advisory[]
+  /** Absent when the model made no approximation. */
+  approximations?: Approximation[]
   /** Present for Snapdragon only. */
   family?: 'snapdragon'
   oryon?: OryonBlock

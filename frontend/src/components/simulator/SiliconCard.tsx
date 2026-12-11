@@ -1,5 +1,5 @@
 import { Badge, Card, Mono } from '../ui/ui'
-import type { Advisory, CompareResp } from './api'
+import type { Advisory, Approximation, CompareResp } from './api'
 import { ErrorBudget, HazardBadges } from './OryonPanels'
 
 function verdict(r: CompareResp) {
@@ -26,6 +26,23 @@ function Advisories({ items }: { items: Advisory[] }) {
             <span className="break-words">{a.message}</span>
             {a.cycles > 0 && <Mono className="ml-1 text-ink">({a.cycles} cycles)</Mono>}
             {a.fix && <span className="block text-mute">Fix: {a.fix}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function Approximations({ items }: { items: Approximation[] }) {
+  return (
+    <div className="mt-3 rounded-lg border border-line bg-raised p-4">
+      <p className="eyebrow mb-1.5">Model approximations</p>
+      <ul className="space-y-1.5">
+        {items.map((a) => (
+          <li key={`${a.side}-${a.code}-${a.message}`} className="text-xs text-body">
+            <Badge tone={a.severity === 'warning' ? 'warn' : 'neutral'} className="mr-1.5">{a.code.replaceAll('_', ' ').toLowerCase()}</Badge>
+            {a.side && a.side !== 'both' && <span className="mr-1.5 text-mute">{SIDES[a.side]}</span>}
+            <span className="break-words">{a.message}</span>
           </li>
         ))}
       </ul>
@@ -101,6 +118,8 @@ export function SiliconCard({ result }: { result: CompareResp }) {
       </div>
 
       {result.oryon && <ErrorBudget oryon={result.oryon} />}
+
+      {!!result.approximations?.length && <Approximations items={result.approximations} />}
 
       {!result.advisories && result.memory_warnings.length > 0 && (
         <p className="mt-3 text-sm text-warn">{result.memory_warnings.join(', ')}</p>

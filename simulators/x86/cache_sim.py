@@ -14,7 +14,7 @@ import random
 from dataclasses import dataclass
 
 from simulators.engine.memory import CacheModel, Traffic
-from simulators.engine.trace_gen import TraceUnknown
+from simulators.engine.trace_gen import AddressUnderivable, TraceUnknown
 from simulators.x86 import uops_db
 
 PAGE_4K, PAGE_2M = 4096, 2 * 1024 * 1024
@@ -242,16 +242,17 @@ def _step(instruction, register: str):
     return None
 
 
-class AddressUnderivable(TraceUnknown):
-    """An address stride cannot be derived, although no loaded value feeds the address."""
-
-
 def _spill_reload(instructions: list, load) -> bool:
     """A read of a stack slot the loop never writes: the same value every iteration."""
     def slot(i):
         return i.mem and i.mem.base == "rsp" and not i.mem.index
 
     return bool(slot(load)) and not any(i.is_store and slot(i) and i.mem.disp == load.mem.disp for i in instructions)
+
+
+def _constant_pool(load) -> bool:
+    """A rip-relative load reads a constant the compiler placed beside the code: the same every iteration."""
+    return bool(load.mem) and load.mem.base == "rip"
 
 
 def _from_loaded_data(instructions: list, position: int, register: str) -> bool:
@@ -265,7 +266,7 @@ def _from_loaded_data(instructions: list, position: int, register: str) -> bool:
             if register in writer.writes:
                 if at not in seen:
                     seen.add(at)
-                    if writer.is_load and not _spill_reload(instructions, writer):
+                    if writer.is_load and not _spill_reload(instructions, writer) and not _constant_pool(writer):
                         return True
                     todo += [(at, name) for name in list(writer.data_reads) + list(writer.addr_regs)]
                 break
