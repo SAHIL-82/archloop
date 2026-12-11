@@ -1,0 +1,770 @@
+{
+  "id": "oryon_x1e_80_100",
+  "schema_version": 1,
+  "vendor": "Qualcomm",
+  "family": "snapdragon",
+  "core_name": "Oryon (Snapdragon X Elite X1E-80-100)",
+  "calibration_status": "estimated",
+  "lifecycle": "stub",
+  "aliases": [
+    "snapdragon-x-elite"
+  ],
+  "notes": [
+    "Phase 1 stub: no engine models this core yet and none of these numbers is a prediction.",
+    "Provenance `spec` = supplied as published baseline metadata; not measured on hardware here.",
+    "Frontend widths are 8; LLVM's model uses IssueWidth 14 and MicroOpBufferSize 376 (see oryon_ext.llvm).",
+    "fetch_width, TLB entries, load-to-use and LSU byte rates are placeholders for Phases 2-4.",
+    "instruction_classes come from LLVM's AArch64SchedOryon.td (data/sched/oryon_1.json), not hardware.",
+    "No SVE, SVE2, SME, SME2 or MTE: never build with -march=armv9-a."
+  ],
+  "isa": {
+    "arch": "aarch64",
+    "target_triple": "aarch64-linux-gnu",
+    "mcpu": "oryon-1",
+    "mcpu_features": [
+      "fp16"
+    ],
+    "simd_bits": 128,
+    "extensions": [
+      "neon",
+      "fp16",
+      "dotprod",
+      "i8mm",
+      "bf16",
+      "lse",
+      "lrcpc2",
+      "ecv",
+      "afp",
+      "rpres"
+    ],
+    "forbidden_flags": [
+      "-march=armv9-a"
+    ],
+    "llvm_quirks": [
+      {
+        "id": "oryon_no_fullfp16",
+        "description": "-mcpu=oryon-1 does not enable fullfp16.",
+        "impact": "The driver passes -mcpu=oryon-1+fp16; without it FP16 vector arithmetic is unavailable."
+      },
+      {
+        "id": "oryon_sched_gaps",
+        "description": "AArch64SchedOryon.td has no InstRW for some opcodes, e.g. LDRXui, FCVTZSv4f32, NOP.",
+        "impact": "llvm-mca -mcpu=oryon-1 rejects loops containing them."
+      },
+      {
+        "id": "oryon_plain_add_as_shifted",
+        "description": "`add x0, x1, x2` encodes as ADDXrs (shift 0), which the model costs as a shifted add.",
+        "impact": "llvm-mca reports 2c latency and 0.67 reciprocal throughput for a plain add or sub."
+      },
+      {
+        "id": "oryon_fp1_fp2_same_port",
+        "description": "Groups ORYONFP1 and ORYONFP2 both map to ORYONP14FP2.",
+        "impact": "Kept as upstream wrote it."
+      },
+      {
+        "id": "oryon_super_overridden",
+        "description": "P4, P5, P12 and P13 set `Super` twice; TableGen keeps the last.",
+        "impact": "The I2V resources ORYONI4FP0 and ORYONI5FP1 have no member ports in LLVM's model."
+      }
+    ]
+  },
+  "frontend": {
+    "fetch_width": 16,
+    "decode_width": 8,
+    "dispatch_width": 8,
+    "macro_fusion_rules": [],
+    "rename_elimination_rules": [],
+    "non_idioms": []
+  },
+  "ooo": {
+    "rob_model": "flat",
+    "coalesced_groups": null,
+    "rename_retire_entries": null,
+    "rob_entries_estimate": null,
+    "rob_entries": 680,
+    "prf_int_64": null,
+    "prf_int_32_packed": null,
+    "prf_fp_vec": null,
+    "prf_flags": null,
+    "mispredict_penalty_cycles": 13,
+    "retire_groups_per_cycle": null,
+    "retire_renames_per_cycle": 8,
+    "coalesced_group_max_uops": null,
+    "load_queue": null,
+    "store_queue": null,
+    "max_in_flight_branches": null
+  },
+  "ports": [
+    {
+      "index": 0,
+      "id": "p0",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "flags",
+        "csel",
+        "branch",
+        "branch_indirect"
+      ]
+    },
+    {
+      "index": 1,
+      "id": "p1",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "flags",
+        "csel",
+        "branch"
+      ]
+    },
+    {
+      "index": 2,
+      "id": "p2",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "flags",
+        "csel",
+        "div",
+        "crc"
+      ]
+    },
+    {
+      "index": 3,
+      "id": "p3",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "flags",
+        "csel"
+      ]
+    },
+    {
+      "index": 4,
+      "id": "p4",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "mul",
+        "madd"
+      ]
+    },
+    {
+      "index": 5,
+      "id": "p5",
+      "kind": "int",
+      "capabilities": [
+        "alu",
+        "mul",
+        "madd"
+      ]
+    },
+    {
+      "index": 6,
+      "id": "p6",
+      "kind": "lsu",
+      "capabilities": [
+        "load",
+        "store_address"
+      ]
+    },
+    {
+      "index": 7,
+      "id": "p7",
+      "kind": "lsu",
+      "capabilities": [
+        "load",
+        "store_address"
+      ]
+    },
+    {
+      "index": 8,
+      "id": "p8",
+      "kind": "lsu",
+      "capabilities": [
+        "load",
+        "store_address"
+      ]
+    },
+    {
+      "index": 9,
+      "id": "p9",
+      "kind": "lsu",
+      "capabilities": [
+        "load",
+        "store_address"
+      ]
+    },
+    {
+      "index": 10,
+      "id": "p10",
+      "kind": "lsu",
+      "capabilities": [
+        "store",
+        "store_data"
+      ]
+    },
+    {
+      "index": 11,
+      "id": "p11",
+      "kind": "lsu",
+      "capabilities": [
+        "store",
+        "store_data"
+      ]
+    },
+    {
+      "index": 12,
+      "id": "p12",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp",
+        "simd",
+        "fp_compare"
+      ]
+    },
+    {
+      "index": 13,
+      "id": "p13",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp",
+        "simd",
+        "fp_compare"
+      ]
+    },
+    {
+      "index": 14,
+      "id": "p14",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp",
+        "simd"
+      ]
+    },
+    {
+      "index": 15,
+      "id": "p15",
+      "kind": "fp_simd",
+      "capabilities": [
+        "fp",
+        "simd",
+        "fp_div",
+        "fp_sqrt"
+      ]
+    }
+  ],
+  "instruction_classes": {
+    "int_alu": {
+      "latency": 1,
+      "rthroughput": 0.1667,
+      "ports": [
+        "p0",
+        "p1",
+        "p2",
+        "p3",
+        "p4",
+        "p5"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "ADDXrr. llvm-mca reports 2c for plain `add` (see llvm_quirks)."
+    },
+    "int_alu_shifted": {
+      "latency": 2,
+      "rthroughput": 0.6667,
+      "ports": [
+        "p0",
+        "p1",
+        "p2",
+        "p3",
+        "p4",
+        "p5"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "int_csel": {
+      "latency": 1,
+      "rthroughput": 0.25,
+      "ports": [
+        "p0",
+        "p1",
+        "p2",
+        "p3"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "int_mul": {
+      "latency": 3,
+      "rthroughput": 0.5,
+      "ports": [
+        "p4",
+        "p5"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "int_madd": {
+      "latency": 3,
+      "rthroughput": 0.5,
+      "ports": [
+        "p4",
+        "p5"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "int_div": {
+      "latency": 7,
+      "rthroughput": 2.0,
+      "ports": [
+        "p2"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "latency_max": 9
+    },
+    "int_crc": {
+      "latency": 3,
+      "rthroughput": 1.0,
+      "ports": [
+        "p2"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "branch": {
+      "latency": 1,
+      "rthroughput": 0.5,
+      "ports": [
+        "p0",
+        "p1"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "branch_indirect": {
+      "latency": 1,
+      "rthroughput": 1.0,
+      "ports": [
+        "p0"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "load": {
+      "latency": 4,
+      "rthroughput": 0.25,
+      "ports": [
+        "p6",
+        "p7",
+        "p8",
+        "p9"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "notes": "From LDRQui; LLVM has no entry for LDRXui."
+    },
+    "load_pair": {
+      "latency": 4,
+      "rthroughput": 0.25,
+      "ports": [
+        "p6",
+        "p7",
+        "p8",
+        "p9"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "store": {
+      "latency": 1,
+      "rthroughput": 0.5,
+      "ports": [
+        "p10",
+        "p11"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "store_pair": {
+      "latency": 1,
+      "rthroughput": 0.5,
+      "ports": [
+        "p10",
+        "p11"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "simd_int_add": {
+      "latency": 2,
+      "rthroughput": 0.25,
+      "ports": [
+        "p12",
+        "p13",
+        "p14",
+        "p15"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "simd_int_mul": {
+      "latency": 3,
+      "rthroughput": 0.25,
+      "ports": [
+        "p12",
+        "p13",
+        "p14",
+        "p15"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "simd_logic": {
+      "latency": 2,
+      "rthroughput": 0.25,
+      "ports": [
+        "p12",
+        "p13",
+        "p14",
+        "p15"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "simd_dot": {
+      "latency": 3,
+      "rthroughput": 0.25,
+      "ports": [
+        "p12",
+        "p13",
+        "p14",
+        "p15"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "fp_add": {
+      "latency": 3,
+      "rthroughput": 0.25,
+      "ports": [
+        "p12",
+        "p13",
+        "p14",
+        "p15"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "fp_convert": {
+      "latency": 3,
+      "rthroughput": 0.25,
+      "ports": [
+        "p12",
+        "p13",
+        "p14",
+        "p15"
+      ],
+      "uops": 1,
+      "source": "estimate",
+      "notes": "LLVM has no entry for FCVTZSv4f32."
+    },
+    "fp_mul": {
+      "latency": 4,
+      "rthroughput": 0.25,
+      "ports": [
+        "p12",
+        "p13",
+        "p14",
+        "p15"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "fp_fma": {
+      "latency": 4,
+      "rthroughput": 0.25,
+      "ports": [
+        "p12",
+        "p13",
+        "p14",
+        "p15"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "fp_move": {
+      "latency": 2,
+      "rthroughput": 0.25,
+      "ports": [
+        "p12",
+        "p13",
+        "p14",
+        "p15"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "fp_compare": {
+      "latency": 2,
+      "rthroughput": 0.5,
+      "ports": [
+        "p12",
+        "p13"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "fp_div_s": {
+      "latency": 8,
+      "rthroughput": 1.0,
+      "ports": [
+        "p15"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "fp_div_d": {
+      "latency": 10,
+      "rthroughput": 1.0,
+      "ports": [
+        "p15"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "fp_sqrt_s": {
+      "latency": 10,
+      "rthroughput": 2.0,
+      "ports": [
+        "p15"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "fp_sqrt_d": {
+      "latency": 13,
+      "rthroughput": 2.0,
+      "ports": [
+        "p15"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "gpr_simd_xfer": {
+      "latency": 3,
+      "rthroughput": 0.5,
+      "ports": [
+        "p12",
+        "p13"
+      ],
+      "uops": 1,
+      "source": "derived",
+      "latency_max": 4
+    },
+    "crypto_aes": {
+      "latency": 3,
+      "rthroughput": 0.25,
+      "ports": [
+        "p12",
+        "p13",
+        "p14",
+        "p15"
+      ],
+      "uops": 1,
+      "source": "derived"
+    },
+    "nop": {
+      "latency": 0,
+      "rthroughput": null,
+      "ports": [],
+      "uops": 1,
+      "source": "estimate",
+      "notes": "LLVM has no entry for NOP."
+    }
+  },
+  "memory": {
+    "l1i": {
+      "size_kib": 192,
+      "ways": 6,
+      "line_bytes": 64
+    },
+    "l1d": {
+      "size_kib": 96,
+      "ways": 6,
+      "line_bytes": 64
+    },
+    "l2": {
+      "size_kib": 12288,
+      "ways": 12,
+      "line_bytes": 64,
+      "latency_cycles": null,
+      "shared": true
+    },
+    "l3_or_slc": {
+      "size_kib": 6144,
+      "ways": null,
+      "line_bytes": 64,
+      "latency_cycles": null,
+      "shared": true
+    },
+    "dram_bandwidth_gbs": 135.17,
+    "dram_type": "LPDDR5X-8448",
+    "page_size_kb": 4,
+    "l1_dtlb_entries": 224,
+    "l2_tlb_entries": 8192,
+    "lsu": {
+      "pipes": [
+        {
+          "port": "p6",
+          "load": true,
+          "store": true
+        },
+        {
+          "port": "p7",
+          "load": true,
+          "store": true
+        },
+        {
+          "port": "p8",
+          "load": true,
+          "store": true
+        },
+        {
+          "port": "p9",
+          "load": true,
+          "store": true
+        },
+        {
+          "port": "p10",
+          "load": false,
+          "store": true
+        },
+        {
+          "port": "p11",
+          "load": false,
+          "store": true
+        }
+      ],
+      "burst_loads": 4,
+      "burst_stores": 2,
+      "sustained_mem_uops": 4,
+      "sustained_writes": 2,
+      "bytes_per_cycle_modes": [
+        {
+          "read": 64,
+          "write": 0
+        },
+        {
+          "read": 0,
+          "write": 32
+        }
+      ]
+    },
+    "load_to_use_cycles": {
+      "ptr_chase": 4,
+      "alu": 4,
+      "ldp_second_reg": 4,
+      "simd": 5,
+      "cross_line_penalty": 0
+    },
+    "stlf_rules": null
+  },
+  "clock": {
+    "peak_ghz": 4.0,
+    "base_ghz": 3.4,
+    "sustained_thermal_factor": 0.675
+  },
+  "provenance": {
+    "/frontend/decode_width": "spec",
+    "/frontend/dispatch_width": "spec",
+    "/ooo/rob_entries": "spec",
+    "/ooo/retire_renames_per_cycle": "spec",
+    "/memory/l1i": "spec",
+    "/memory/l1d": "spec",
+    "/memory/l2": "spec",
+    "/memory/l3_or_slc": "spec",
+    "/memory/dram_bandwidth_gbs": "spec",
+    "/memory/dram_type": "spec",
+    "/memory/page_size_kb": "spec",
+    "/clock/peak_ghz": "spec",
+    "/clock/base_ghz": "spec",
+    "/ooo/mispredict_penalty_cycles": "derived",
+    "/ports": "derived",
+    "/clock/sustained_thermal_factor": "derived",
+    "/frontend/fetch_width": "estimate",
+    "/memory/l1_dtlb_entries": "estimate",
+    "/memory/l2_tlb_entries": "estimate",
+    "/memory/lsu": "estimate",
+    "/memory/load_to_use_cycles": "estimate"
+  },
+  "oryon_ext": {
+    "sku": "X1E-80-100",
+    "topology": {
+      "cores": 12,
+      "clusters": 3,
+      "cores_per_cluster": 4,
+      "efficiency_cores": 0,
+      "smt": false
+    },
+    "clocks_ghz": {
+      "boost_1_2_core": 4.0,
+      "all_core": 3.4,
+      "sustained_ultrabook": 2.7
+    },
+    "features": {
+      "base_arch": "armv8.6-a",
+      "enabled": [
+        "neon",
+        "fp16",
+        "dotprod",
+        "i8mm",
+        "bf16",
+        "lse",
+        "lrcpc2",
+        "ecv",
+        "afp",
+        "rpres"
+      ],
+      "disabled": [
+        "sve",
+        "sve2",
+        "sme",
+        "sme2",
+        "mte",
+        "amx",
+        "hardware_tso"
+      ]
+    },
+    "geometry": {
+      "decode_width": 8,
+      "rename_width": 8,
+      "retire_width": 8,
+      "rob_entries": 680,
+      "l1d_way_stride_kib": 16,
+      "l2_inclusive": true,
+      "l2_scope": "cluster"
+    },
+    "dram": {
+      "peak_gbs": 135.17,
+      "sustained_gbs": 112
+    },
+    "llvm": {
+      "mcpu": "oryon-1",
+      "sched_model": "OryonModel",
+      "sched_data": "data/sched/oryon_1.json",
+      "issue_width": 14,
+      "micro_op_buffer": 376,
+      "buffer_sizes": {
+        "ORYONI012345": 120,
+        "ORYONFP0123": 192,
+        "ORYONLD": 64,
+        "ORYONST": 64
+      }
+    }
+  }
+}

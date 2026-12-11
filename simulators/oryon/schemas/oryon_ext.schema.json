@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "archloop/simulators/oryon_ext.schema.json",
+  "title": "Oryon extension block",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sku",
+    "topology",
+    "clocks_ghz",
+    "features",
+    "geometry",
+    "dram",
+    "llvm"
+  ],
+  "properties": {
+    "sku": {
+      "type": "string"
+    },
+    "topology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cores",
+        "clusters",
+        "cores_per_cluster",
+        "efficiency_cores",
+        "smt"
+      ],
+      "properties": {
+        "cores": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "clusters": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cores_per_cluster": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "efficiency_cores": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "smt": {
+          "type": "boolean"
+        }
+      }
+    },
+    "clocks_ghz": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "boost_1_2_core",
+        "all_core",
+        "sustained_ultrabook"
+      ],
+      "properties": {
+        "boost_1_2_core": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "all_core": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sustained_ultrabook": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "features": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base_arch",
+        "enabled",
+        "disabled"
+      ],
+      "properties": {
+        "base_arch": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "disabled": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "geometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decode_width",
+        "rename_width",
+        "retire_width",
+        "rob_entries",
+        "l1d_way_stride_kib",
+        "l2_inclusive",
+        "l2_scope"
+      ],
+      "properties": {
+        "decode_width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rename_width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "retire_width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rob_entries": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "l1d_way_stride_kib": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "l2_inclusive": {
+          "type": "boolean"
+        },
+        "l2_scope": {
+          "enum": [
+            "core",
+            "cluster",
+            "chip"
+          ]
+        }
+      }
+    },
+    "dram": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "peak_gbs",
+        "sustained_gbs"
+      ],
+      "properties": {
+        "peak_gbs": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sustained_gbs": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "llvm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mcpu",
+        "sched_model",
+        "sched_data",
+        "issue_width",
+        "micro_op_buffer",
+        "buffer_sizes"
+      ],
+      "properties": {
+        "mcpu": {
+          "type": "string"
+        },
+        "sched_model": {
+          "type": "string"
+        },
+        "sched_data": {
+          "type": "string"
+        },
+        "issue_width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "micro_op_buffer": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "buffer_sizes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    }
+  }
+}

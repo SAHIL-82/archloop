@@ -1,0 +1,7 @@
+{
+  "file": "AArch64SchedOryon.td",
+  "url": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.7/llvm/lib/Target/AArch64/AArch64SchedOryon.td",
+  "tag": "llvmorg-23.1.7",
+  "sha256": "c78424477a2347600c52ae3d16cf2b1025f145386f005021731ec712bcc1a73b",
+  "license": "Apache-2.0 WITH LLVM-exception"
+}

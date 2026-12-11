@@ -47,6 +47,14 @@
         "mixed"
       ]
     },
+    "lifecycle": {
+      "enum": ["active", "stub"],
+      "description": "stub = registered but not modelled: hidden from listings and refused by the API."
+    },
+    "aliases": {
+      "$ref": "#/$defs/strings",
+      "description": "Extra names the registry resolves to this profile."
+    },
     "notes": {
       "type": "array",
       "items": {
@@ -77,6 +85,10 @@
         },
         "mcpu": {
           "type": "string"
+        },
+        "mcpu_features": {
+          "$ref": "#/$defs/strings",
+          "description": "Appended to -mcpu as +feature when compiling."
         },
         "simd_bits": {
           "$ref": "#/$defs/posint"

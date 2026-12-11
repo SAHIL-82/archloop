@@ -88,6 +88,19 @@ function calls are refused; loops with internal branches count every path.
 pipe `p%2`, so "SPE 5" means ports u11/u12 of one core. Stall causes are mapped onto the viewer's
 SPU wording (the real cause is in `cause`), and instruction text is in `asm`, not disassembled.
 
+## Qualcomm Oryon (Phase 1: stub, no predictions)
+`get_profile("snapdragon-x-elite")` (or `oryon_x1e_80_100`, `oryon-1`) returns the profile. It is
+marked `lifecycle: "stub"`: hidden from `list_profiles()` unless `include_stubs=True`, refused by
+`/api/simulator`, and refused by `engine.compare`, `predict` and `simulate_kernel`
+(`UnmodeledProcessor`). `compile_kernel` already works and cross-compiles freestanding for
+`aarch64-linux-gnu` with `-mcpu=oryon-1+fp16`.
+
+- `oryon/data/llvm/` holds LLVM's `AArch64SchedOryon.td` (tag and hash in `SOURCE.json`).
+- `python3 -I simulators/oryon/scripts/extract_oryon_sched.py --td simulators/oryon/data/llvm/AArch64SchedOryon.td --out simulators/oryon/data/sched`
+  regenerates `data/sched/oryon_1.json`.
+- LLVM's model has gaps (`llvm-mca` rejects `ldr x`, `fcvtzs.4s`, `nop`) and costs a plain `add`
+  as a shifted one; see the profile's `isa.llvm_quirks`.
+
 ## Adding a CPU family
 Add a profile JSON. A new ISA also needs its own parser under `frontend/`, and
 `compiler_driver.check_flags` / `BASE_FLAGS` review.

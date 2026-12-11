@@ -1,4 +1,4 @@
-"""Registry of CPU profiles: every *.json next to this file plus the x86-64 set, schema-validated."""
+"""Registry of CPU profiles: every *.json next to this file plus the x86-64 and Oryon sets, schema-validated."""
 import copy
 import json
 from functools import lru_cache
@@ -49,10 +49,13 @@ def _registry() -> dict:
         if profile["id"] != path.stem:
             raise ProfileError(f"{path.name}: id {profile['id']!r} must match the filename")
         registry[profile["id"]] = profile
-    from simulators.x86 import profile_loader as x86  # imported here: it imports this module
+    # imported here: both import this module
+    from simulators.oryon import profile_loader as oryon
+    from simulators.x86 import profile_loader as x86
 
-    for profile_id in x86.list_profiles():
-        registry[profile_id] = x86.get_profile(profile_id)  # validated against the schema plus x86_ext
+    for family in (x86, oryon):
+        for profile_id in family.list_profiles():
+            registry[profile_id] = family.get_profile(profile_id)  # base schema plus the family's extension
     return registry
 
 
@@ -61,14 +64,16 @@ def reload() -> None:
     _validator.cache_clear()
 
 
-def list_profiles() -> list:
-    return sorted(_registry())
+def list_profiles(include_stubs: bool = False) -> list:
+    """Ids of the modelled processors; stubs are resolvable by name but listed only on request."""
+    return sorted(pid for pid, p in _registry().items() if include_stubs or p.get("lifecycle") != "stub")
 
 
 def get_profile(name: str) -> dict:
-    """Look up by id ('apple_m4_everest') or by mcpu ('apple-m4'). Returns a private copy."""
+    """Look up by id ('apple_m4_everest'), mcpu ('apple-m4') or alias. Returns a private copy."""
     registry = _registry()
-    profile = registry.get(name) or next((p for p in registry.values() if p["isa"]["mcpu"] == name), None)
+    profile = registry.get(name) or next(
+        (p for p in registry.values() if name == p["isa"]["mcpu"] or name in p.get("aliases", ())), None)
     if profile is None:
         raise KeyError(f"unknown CPU profile {name!r}; available: {', '.join(list_profiles())}")
     return copy.deepcopy(profile)

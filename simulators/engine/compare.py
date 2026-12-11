@@ -253,11 +253,18 @@ def _significant(value: float, up: bool) -> float:
     return float(f"{units * step:.2g}")
 
 
+class UnmodeledProcessor(ValueError):
+    """The profile is registered but no engine models it yet."""
+
+
 def profile_at(profile_name: str, clock_mode: str = "peak") -> dict:
     """The profile at its peak clock, or a copy at the thermally sustained clock."""
     if clock_mode not in ("peak", "sustained"):
         raise ValueError("mode must be 'peak' or 'sustained'")
     profile = get_profile(profile_name)
+    if profile.get("lifecycle") == "stub":
+        raise UnmodeledProcessor(f"{profile['id']} is a stub: its execution engine is not wired in yet, "
+                                 "so this engine cannot predict it")
     if clock_mode == "sustained":
         factor = profile["clock"].get("sustained_thermal_factor")
         if not factor:

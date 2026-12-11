@@ -142,6 +142,8 @@ def _selectable_profile(profile_id: str) -> dict:
         raise Rejected(f"unknown profile {profile_id!r}") from exc
     if profile["family"] == "llvm_reference":
         raise Rejected(f"{profile['id']} is a reference baseline, not a selectable processor")
+    if profile.get("lifecycle") == "stub":
+        raise Rejected(f"{profile['id']} is not modelled yet")
     return profile
 
 
