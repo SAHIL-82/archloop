@@ -98,8 +98,14 @@ marked `lifecycle: "stub"`: hidden from `list_profiles()` unless `include_stubs=
 - Phase 2: `oryon/decode.py` (macro-fusion, rename elimination), `branch.py` (BTB, TAGE, indirect,
   return stack), `ifu.py` (fetch windows, L1I, ITLB) and `reu.py`, which drives the shared
   out-of-order core through them: `reu.simulate_loop(hot_loop(decode.parse(asm, profile)), profile)`.
-  It is a front-end/rename study, not a prediction. The predictor hash functions, tag widths and
-  indirect predictor layout are this model's own estimates.
+  The predictor hash functions, tag widths and indirect predictor layout are this model's own
+  estimates.
+- Phase 3: `oryon/backend.py` gives `ooo_sim` the 16-port back end (per-pipe reservation stations,
+  192/56 load/store queues, store-data and cross-domain ports, structure-access cracking).
+  `oryon/schedule.py` names each instruction's LLVM opcode and applies `data/sched/overrides.json`,
+  where every departure from LLVM is tagged `quirk`, `spec` or `estimate`. Data accesses are ideal L1
+  hits, so `reu.simulate_loop` is a core study, not a prediction.
+- `python3 -m simulators.oryon.scripts.mca_side_by_side` compares microkernels with `llvm-mca`.
 - `oryon/data/llvm/` holds LLVM's `AArch64SchedOryon.td` (tag and hash in `SOURCE.json`).
 - `python3 -I simulators/oryon/scripts/extract_oryon_sched.py --td simulators/oryon/data/llvm/AArch64SchedOryon.td --out simulators/oryon/data/sched`
   regenerates `data/sched/oryon_1.json`.

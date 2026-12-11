@@ -71,7 +71,8 @@ def write_jsonl(trace: dict, path) -> Path:
 class _Resources:
     """ROB, physical registers, load/store queues and branch slots."""
 
-    def __init__(self, profile):
+    def __init__(self, profile, lsq_causes=("LSQ_FULL", "LSQ_FULL")):
+        self.lsq_causes = lsq_causes
         ooo = profile["ooo"]
         self.ooo = ooo
         self.coalesced = ooo["rob_model"] == "dual_coalesced"
@@ -118,9 +119,10 @@ class _Resources:
             for file, cause in (("int", "PRF_INT_FULL"), ("fp", "PRF_FP_FULL"), ("flags", "PRF_FLAGS_FULL")):
                 if need[file] and over(self.used[file], need[file], self.capacity[file]):
                     return cause
-        if (uop.is_load and over(self.loads, 1, ooo["load_queue"])) or \
-                (uop.is_store and over(self.stores, 1, ooo["store_queue"])):
-            return "LSQ_FULL"
+        if uop.is_load and over(self.loads, 1, ooo["load_queue"]):
+            return self.lsq_causes[0]
+        if uop.is_store and over(self.stores, 1, ooo["store_queue"]):
+            return self.lsq_causes[1]
         if uop.is_branch and over(self.branches, 1, ooo["max_in_flight_branches"]):
             return "BRANCH_LIMIT"
         return None
@@ -163,13 +165,19 @@ class _Resources:
         return group if group and group.cycle == cycle else None
 
 
+def _fetch_cost(uop) -> int:
+    return 0 if uop.cracked else len(uop.instructions) * uop.slots
+
+
 def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=None,
-             fetch_gate=None) -> SimResult:
+             fetch_gate=None, backend=None) -> SimResult:
     """`loop` is a parser Loop or a list of Instructions. Steady state is measured over iterations N/2..N.
 
     trace: addresses for store-to-load forwarding; taken from the oracle when it has one.
     fetch_gate(index, cycle, dyns) -> bool: a front-end model; False holds dyns[index] back this cycle.
     It is asked last, so True means the uop is fetched. Without one the front end never stalls.
+    backend: a core-specific scheduler (see oryon/backend.py). It may retime and crack the uops, adds
+    its own dispatch blockers and picks the ports at issue. Without one, any eligible free port is used.
     """
     oracle = oracle or IdealL1Oracle()
     trace = trace or getattr(oracle, "trace", None)
@@ -178,6 +186,8 @@ def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=Non
         raise ValueError("iterations must be at least 2")
     instructions = getattr(loop, "instructions", loop)
     static = model.build_uops(instructions, profile)
+    if backend:
+        static = backend.expand(static)
 
     table, stores, dyns = model.RenameTable(), model.StoreQueue(trace, profile), []
     for iteration in range(iterations):
@@ -188,10 +198,12 @@ def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=Non
             for tag, weight, cause in stores.rename(uop, dyn.seq, iteration):
                 dyn.deps.append((dyns[tag], weight))
                 dyn.forward_fail = dyn.forward_fail or cause
+            if uop.after:
+                dyn.deps += [(sibling, 0) for sibling in dyns[-uop.after:]]
             dyns.append(dyn)
 
     frontend, ooo, lsu = profile["frontend"], profile["ooo"], profile["memory"]["lsu"]
-    resources = _Resources(profile)
+    resources = _Resources(profile, backend.lsq_causes) if backend else _Resources(profile)
     mode = model.bandwidth_mode(static, profile)
     tokens = {"read": mode["read"], "write": mode["write"]}
     ports = profile["ports"]
@@ -210,7 +222,7 @@ def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=Non
     def stall(cause, dyn, count=1):
         stalls[cause] += 1
         cycle_causes.append(cause)
-        emit("issue" if cause in ("RAW_DEP", "PORT_CONTENTION", "LSU_BANDWIDTH") else "dispatch",
+        emit("issue" if cause in ("RAW_DEP", "PORT_CONTENTION", "LSU_BANDWIDTH", "ISSUE_WIDTH") else "dispatch",
              "stall", dyn, reason=cause, detail=count)
 
     while retired_uops < len(dyns):
@@ -251,10 +263,12 @@ def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=Non
                    or p.issued_at + latency + extra_latency.get(p.seq, 0) > cycle for p, latency in dyn.deps):
                 cause = "RAW_DEP"
             else:
-                candidates = [p for p in uop.ports if free_at[p] <= cycle]
-                if not candidates:
-                    cause = "PORT_CONTENTION"
-                elif uop.is_load or uop.is_store:
+                if backend:
+                    claim, cause = backend.select(dyn, cycle, free_at, issued)
+                else:
+                    candidates = [p for p in uop.ports if free_at[p] <= cycle]
+                    cause = None if candidates else "PORT_CONTENTION"
+                if cause is None and (uop.is_load or uop.is_store):
                     memory_ops = used["load"] + used["store"]
                     if (memory_ops >= lsu["sustained_mem_uops"]
                             or uop.is_load and (used["load"] >= lsu["burst_loads"] or tokens["read"] <= 0)
@@ -267,9 +281,15 @@ def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=Non
                 entry[1] += 1
                 continue
 
-            port = min(candidates, key=lambda p: (port_total[p], len(ports[p]["capabilities"]), p))
-            free_at[port] = cycle + uop.port_cycles
-            port_total[port] += uop.port_cycles
+            if not backend:
+                port = min(candidates, key=lambda p: (port_total[p], len(ports[p]["capabilities"]), p))
+                claim = [(port, uop.port_cycles)]
+            for claimed, busy in claim:
+                free_at[claimed] = cycle + busy
+                port_total[claimed] += busy
+            port = claim[0][0]
+            if backend:
+                backend.issued(dyn)
             latency = model.completion_latency(uop, profile)
             if uop.is_load or uop.is_store:
                 used["load" if uop.is_load else "store"] += 1
@@ -300,13 +320,15 @@ def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=Non
         while fetch_queue and (slots < frontend["dispatch_width"] or not fetch_queue[0].uop.slots):
             dyn = fetch_queue[0]
             uop = dyn.uop
-            cause = resources.blocker(uop, resources.open_group(cycle))
+            cause = resources.blocker(uop, resources.open_group(cycle)) or (backend and backend.blocker(uop))
             if cause:
                 stall(cause, dyn)
                 break
             fetch_queue.popleft()
             slots += uop.slots
             resources.allocate(dyn, cycle)
+            if backend:
+                backend.dispatched(dyn, resources)
             max_inflight = max(max_inflight, resources.rob_uops)
             emit("rename", "rename", dyn, **({"zero_cycle": uop.eliminated} if uop.eliminated else {}))
             if uop.eliminated or not uop.ports:
@@ -321,10 +343,10 @@ def simulate(loop, profile: dict, iterations: int = None, oracle=None, trace=Non
         # ---- fetch -------------------------------------------------------------
         room = frontend["fetch_width"]
         while (next_fetch < len(dyns) and len(fetch_queue) < 2 * frontend["dispatch_width"]
-               and room >= len(dyns[next_fetch].uop.instructions) * dyns[next_fetch].uop.slots
+               and room >= _fetch_cost(dyns[next_fetch].uop)
                and (fetch_gate is None or fetch_gate(next_fetch, cycle, dyns))):
             dyn = dyns[next_fetch]
-            room -= len(dyn.uop.instructions) * dyn.uop.slots
+            room -= _fetch_cost(dyn.uop)
             emit("fetch", "fetch", dyn)
             fetch_queue.append(dyn)
             next_fetch += 1

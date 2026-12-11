@@ -17,7 +17,8 @@
     "No SVE, SVE2, SME, SME2 or MTE: never build with -march=armv9-a.",
     "TLB entries (data side), load-to-use and LSU byte rates are placeholders for Phases 3-4.",
     "Branch history and TAGE geometry: Chen et al., arXiv:2411.13900 (1-bit shift per taken branch; the paper marks the table 5-6 index bits low-confidence).",
-    "TAGE hashes, tag/counter widths, base predictor and indirect predictor layout are estimates."
+    "TAGE hashes, tag/counter widths, base predictor and indirect predictor layout are estimates.",
+    "Phase 3: instruction timings for the back end come from data/sched (LLVM plus overrides.json); instruction_classes here are the LLVM-derived fallback. load_to_use_cycles assume an ideal L1D hit."
   ],
   "isa": {
     "arch": "aarch64",
@@ -170,8 +171,8 @@
     "retire_groups_per_cycle": 8,
     "retire_renames_per_cycle": 8,
     "coalesced_group_max_uops": null,
-    "load_queue": null,
-    "store_queue": null,
+    "load_queue": 192,
+    "store_queue": 56,
     "max_in_flight_branches": null
   },
   "ports": [
@@ -737,16 +738,12 @@
       "bytes_per_cycle_modes": [
         {
           "read": 64,
-          "write": 0
-        },
-        {
-          "read": 0,
           "write": 32
         }
       ]
     },
     "load_to_use_cycles": {
-      "ptr_chase": 4,
+      "ptr_chase": 3,
       "alu": 4,
       "ldp_second_reg": 4,
       "simd": 5,
@@ -779,7 +776,7 @@
     "/memory/l1_dtlb_entries": "estimate",
     "/memory/l2_tlb_entries": "estimate",
     "/memory/lsu": "estimate",
-    "/memory/load_to_use_cycles": "estimate",
+    "/memory/load_to_use_cycles": "spec",
     "/frontend/fetch_width": "spec",
     "/frontend/macro_fusion_rules": "derived",
     "/frontend/rename_elimination_rules": "spec",
@@ -796,7 +793,10 @@
     "/oryon_ext/frontend/tage/counter_bits": "estimate",
     "/oryon_ext/frontend/tage/base_entries": "estimate",
     "/oryon_ext/frontend/indirect": "estimate",
-    "/oryon_ext/frontend/ras_entries": "spec"
+    "/oryon_ext/frontend/ras_entries": "spec",
+    "/ooo/load_queue": "spec",
+    "/ooo/store_queue": "spec",
+    "/oryon_ext/backend": "spec"
   },
   "oryon_ext": {
     "sku": "X1E-80-100",
@@ -931,6 +931,73 @@
         "ways": 5
       },
       "ras_entries": 50
+    },
+    "backend": {
+      "issue_width": 14,
+      "micro_op_buffer": 376,
+      "pools": [
+        {
+          "name": "ixu",
+          "pipes": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5"
+          ],
+          "entries_per_pipe": 20,
+          "stall": "RS_IXU_FULL"
+        },
+        {
+          "name": "vxu",
+          "pipes": [
+            "p12",
+            "p13",
+            "p14",
+            "p15"
+          ],
+          "entries_per_pipe": 48,
+          "stall": "RS_VXU_FULL"
+        },
+        {
+          "name": "lsu",
+          "pipes": [
+            "p6",
+            "p7",
+            "p8",
+            "p9"
+          ],
+          "entries_per_pipe": 16,
+          "stall": "RS_LSU_FULL"
+        }
+      ],
+      "store_data_ports": [
+        "p10",
+        "p11"
+      ],
+      "paired_ports": {
+        "ORYONV2I": [
+          [
+            "p12",
+            "p4"
+          ],
+          [
+            "p13",
+            "p5"
+          ]
+        ],
+        "ORYONI2V": [
+          [
+            "p4",
+            "p12"
+          ],
+          [
+            "p5",
+            "p13"
+          ]
+        ]
+      }
     }
   }
 }

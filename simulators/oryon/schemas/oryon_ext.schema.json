@@ -12,7 +12,8 @@
     "geometry",
     "dram",
     "llvm",
-    "frontend"
+    "frontend",
+    "backend"
   ],
   "properties": {
     "sku": {
@@ -383,6 +384,106 @@
         "ras_entries": {
           "type": "integer",
           "minimum": 1
+        }
+      }
+    },
+    "backend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "issue_width",
+        "micro_op_buffer",
+        "pools",
+        "store_data_ports",
+        "paired_ports"
+      ],
+      "properties": {
+        "issue_width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "micro_op_buffer": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "pipes",
+              "entries_per_pipe",
+              "stall"
+            ],
+            "properties": {
+              "name": {
+                "enum": [
+                  "ixu",
+                  "vxu",
+                  "lsu"
+                ]
+              },
+              "pipes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "entries_per_pipe": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "stall": {
+                "enum": [
+                  "RS_IXU_FULL",
+                  "RS_VXU_FULL",
+                  "RS_LSU_FULL"
+                ]
+              }
+            }
+          }
+        },
+        "store_data_ports": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "paired_ports": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ORYONV2I",
+            "ORYONI2V"
+          ],
+          "properties": {
+            "ORYONV2I": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "ORYONI2V": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
         }
       }
     }

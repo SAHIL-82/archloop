@@ -4,6 +4,7 @@ The shared parser tags for Apple cores. Its register-move, NOP and `b` tags hold
 zeroing idiom does not (`mov x, #0` takes an ALU here), and the fusion pairs are different.
 """
 from simulators.frontend import aarch64_parser as parser
+from simulators.oryon import schedule
 
 _AES_PARTNER = {"aese": "aesmc", "aesd": "aesimc"}
 
@@ -27,6 +28,46 @@ def _fusible_form(first, second) -> bool:
     return False
 
 
+def _tag_atomic(i) -> None:
+    """The shared parser has no operand roles for atomics: `op Rs, Rt, [Xn]`, `st<op> Rs, [Xn]`."""
+    data = [parser._reg(o) for o in i.operands[:-1]]
+    if i.mnemonic.startswith("cas"):  # compare value is replaced by the old memory value
+        sources, results = data, data[:1]
+    elif i.mnemonic.startswith("st"):
+        sources, results = data, []
+    else:
+        sources, results = data[:1], data[1:]
+    address = parser._regs_in(i.operands[-1])
+    i.is_memory = i.is_load = i.is_store = True
+    i.address_regs = address
+    i.src_regs = [r for r in dict.fromkeys(sources + address) if r and r != "zr"]
+    i.dst_regs = [r for r in results if r and r != "zr"]
+    i.access_bytes = 1 if i.mnemonic.endswith("b") else 2 if i.mnemonic.endswith("h") else \
+        8 if i.operands[0].lower().startswith("x") else 4
+    i.instruction_class = "load"
+
+
+def _tag_pointer_auth(i) -> None:
+    """PAC and AUT sign or check their first operand in place, so they also read it."""
+    if i.mnemonic.endswith("sp"):  # paciasp and friends work on the link register
+        i.dst_regs, i.src_regs = ["x30"], ["x30", "sp"]
+    else:
+        i.src_regs = list(dict.fromkeys(i.dst_regs + i.src_regs))
+
+
+def _tag_unclassified(i) -> None:
+    """Give a placeholder class to instructions the Oryon schedule times but the shared parser does not."""
+    timing = schedule.timing(i)
+    if timing is None:
+        return
+    if i.mnemonic.startswith(("br", "blr", "ret")):
+        i.instruction_class = "branch_indirect"
+    elif any(parser._is_vector_operand(o) for o in i.operands):
+        i.instruction_class = "simd_int_add"
+    else:
+        i.instruction_class = "int_alu"
+
+
 def tag(instructions: list, profile: dict, first_group: int = 0) -> int:
     """Retag one basic block in place. Returns the next free fusion group id."""
     for i in instructions:
@@ -35,6 +76,12 @@ def tag(instructions: list, profile: dict, first_group: int = 0) -> int:
             i.zero_cycle = None
         if i.mnemonic in ("pmull", "pmull2"):
             i.instruction_class = "crypto_aes"  # the shared parser leaves these unclassified
+        if schedule.ATOMIC.match(i.mnemonic):
+            _tag_atomic(i)
+        elif i.instruction_class == "unknown":
+            _tag_unclassified(i)
+        if i.mnemonic.startswith(("pac", "aut")):
+            _tag_pointer_auth(i)
     rules = profile["frontend"]["macro_fusion_rules"]
     group, k = first_group, 0
     while k + 1 < len(instructions):

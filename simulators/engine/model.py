@@ -40,6 +40,8 @@ class Uop:
     read_bytes: int = 0
     write_bytes: int = 0
     slots: int = 1  # dispatch slots; 0 for a writeback uop
+    cracked: bool = False  # a further uop of a cracked instruction; costs no fetch slot
+    after: int = 0  # cracked parts just before this one that must issue first
 
     @property
     def text(self) -> str:

@@ -1,21 +1,20 @@
-"""Run one loop through Oryon's front end and flat rename/retire unit.
+"""Run one loop through Oryon's front end, rename/retire unit and 16-port back end.
 
-Execution uses the shared engine's greedy port model with the profile's instruction classes. The
-16-port schedulers, data caches and TLB are not modelled yet, so these results are a front-end and
-rename study, not a performance prediction.
+Data accesses are ideal L1 hits: caches, store forwarding and the TLB are not modelled yet, so these
+results are a core study, not a performance prediction.
 """
 from dataclasses import dataclass
 
 from simulators.engine import ooo_sim
 from simulators.oryon import branch, ifu
+from simulators.oryon.backend import OryonBackEnd
 
-LABEL = "Oryon front-end/rename study, not a prediction"
+LABEL = "Oryon core study (ideal L1D), not a prediction"
 UNMODELED = [
-    "issue queues and the 16-port scheduler (ports are picked greedily)",
     "data caches, store forwarding and DTLB: every access hits L1",
     "ITLB refill cost",
-    "load/store byte rates are placeholders that penalise mixed loads and stores",
     "internal branches are taken as never taken; the closing branch as always taken",
+    "the report's bottleneck field comes from the shared analytical model, not the Oryon back end",
 ]
 
 
@@ -24,6 +23,7 @@ class StudyResult:
     label: str
     sim: ooo_sim.SimResult
     front_end: ifu.FrontEndStats
+    back_end: OryonBackEnd
 
 
 class _Gate:
@@ -35,7 +35,7 @@ class _Gate:
 
     def __call__(self, index: int, cycle: int, dyns: list) -> bool:
         uop = dyns[index].uop
-        if not uop.slots:  # a writeback uop travels with its instruction
+        if not uop.slots or uop.cracked:  # writeback and cracked uops travel with their instruction
             return True
         delays = self.delays[self.position:self.position + len(uop.instructions)]
         wait = sum(d.cycles for d in delays)
@@ -70,6 +70,7 @@ def simulate_loop(loop, profile: dict, iterations: int = 16) -> StudyResult:
     unit = ifu.FetchUnit(profile)
     delays = [unit.step(item) for item in loop_stream(instructions, iterations)]
     gate = _Gate(delays, unit.mispredict_cycles)
-    sim = ooo_sim.simulate(loop, profile, iterations=iterations, fetch_gate=gate)
+    back_end = OryonBackEnd(profile)
+    sim = ooo_sim.simulate(loop, profile, iterations=iterations, fetch_gate=gate, backend=back_end)
     sim.unmodeled = list(UNMODELED)
-    return StudyResult(LABEL, sim, unit.stats)
+    return StudyResult(LABEL, sim, unit.stats, back_end)
