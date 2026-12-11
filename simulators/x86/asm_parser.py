@@ -95,6 +95,7 @@ _WIDTHS = {"byte": 8, "word": 16, "dword": 32, "qword": 64, "tbyte": 80,
            "xmmword": 128, "ymmword": 256, "zmmword": 512}
 _MEMORY = re.compile(r"^(?:(\w+) ptr )?(?:[a-z]s:)?\[(.*)\]$")
 _DEPTH = re.compile(r"Loop Header: Depth=(\d+)")
+_MEMBER = re.compile(r"in Loop: Header=(BB\w+) Depth=(\d+)")
 
 
 def _integer(text: str):
@@ -257,6 +258,10 @@ def find_loops(blocks: list) -> list:
             continue  # a backward jump to shared exit code
         head = blocks[start]
         depth = max((int(m.group(1)) for c in head.comments if (m := _DEPTH.search(c))), default=0)
+        # Rotated layout: the latch is placed above its header, so the target is not the header.
+        inside = {(b.label or "").lstrip(".L") for b in blocks[start:k + 1]}
+        depth = max([depth] + [int(m[2]) for c in head.comments
+                               if (m := _MEMBER.search(c)) and m[1] in inside])
         body = [b for b in blocks[start:k + 1] if not (b.instructions and b.instructions[-1].mnemonic == "ret")]
         loops[start] = Loop(head.label, head.symbol, body, depth)  # widest back edge wins
 

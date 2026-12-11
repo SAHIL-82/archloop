@@ -281,3 +281,32 @@ def test_work_per_iteration_refuses_to_guess():
     with pytest.raises(WorkUnknown, match="steps by 16"):
         work_per_iteration(DOT_K4, remark.format(3, 2))
     assert work_per_iteration(DOT_K4, remark.format(3, 4)) == (16, "compiler remarks")
+
+
+def counted_loop(*body, step=4):
+    """A loop closed the way Clang closes a manually unrolled one: add, cmp, b.lo."""
+    asm = "\n".join(["_f:", "LBB0_1:", *body, "add x0, x17, #3", f"add x17, x17, #{step}",
+                     "cmp x0, x14", "b.lo LBB0_1", "ret"])
+    return parser.hot_loop(parser.parse_asm(asm))
+
+
+# Cut down from an `i += 4` aggregate that Clang SLP-vectorized: no loop-vectorize remark exists.
+SLP_BODY = ("ldr q2, [x15], #16", "ldr q3, [x16]", "ldpsw x5, x4, [x16], #16",
+            "cmgt.4s v3, v3, v0", "and.16b v2, v2, v3")
+
+
+def test_work_per_iteration_reads_stride_of_slp_vectorized_unrolled_loop():
+    assert work_per_iteration(counted_loop(*SLP_BODY), "") == (4, "loop counter")
+
+
+@pytest.mark.parametrize("body, step", [
+    (("ldr q0, [x15], #16", "add.4s v1, v1, v0"), 1),    # counter counts vectors
+    (("ldp q0, q1, [x15], #32", "add.4s v2, v0, v1"), 2),  # two vectors, counted as two
+    (("ldr q0, [x15, x17]", "add.4s v1, v1, v0"), 16),   # counter is a byte offset
+    (("ldr q0, [x15], x3", "add.4s v1, v1, v0"), 4),     # pointer moves by an unknown amount
+    (("ldr q0, [x15], #6", "add.4s v1, v1, v0"), 4),     # not a whole number of bytes per element
+    (("add.4s v1, v1, v0",), 4),                          # nothing to check the counter against
+])
+def test_work_per_iteration_rejects_untrustworthy_stride(body, step):
+    with pytest.raises(WorkUnknown, match="no vectorizer remarks"):
+        work_per_iteration(counted_loop(*body, step=step), "")

@@ -184,7 +184,7 @@ _SIMD_INT_ADD = {"add", "sub", "addp", "addv", "neg", "abs", "smax", "smin", "um
                  "cmge", "cmhi", "cmhs", "sqadd", "uqadd", "sqsub", "uqsub", "saddl", "saddl2", "uaddl", "uaddl2",
                  "saddw", "saddw2", "uaddw", "uaddw2", "ssubl", "usubl", "saddlp", "uaddlp", "sadalp", "uadalp",
                  "saddlv", "uaddlv", "shl", "sshr", "ushr", "sshl", "ushl", "ssra", "usra", "xtn", "xtn2",
-                 "sxtl", "sxtl2", "uxtl", "uxtl2", "sshll", "sshll2", "ushll", "ushll2", "shrn", "shrn2"}
+                 "sxtl", "sxtl2", "uxtl", "uxtl2", "sshll", "sshll2", "ushll", "ushll2", "shrn", "shrn2", "cnt"}
 
 
 def _classify(i: Instruction, vector: bool) -> str:

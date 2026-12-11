@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from main import app  # noqa: E402
 from simulators.engine import compare as mseries  # noqa: E402
-from simulators.x86 import asm_parser, cache_sim, profile_loader, x86_compiler  # noqa: E402
+from simulators.x86 import asm_parser, cache_sim, profile_loader, runner, x86_compiler  # noqa: E402
 
 client = TestClient(app)
 pytestmark = pytest.mark.skipif(not (x86_compiler.find_clang() and shutil.which("clang++")),
@@ -226,3 +226,70 @@ def test_apple_compare_keeps_its_keys_and_values():
     assert status == 200, traced
     TRACE_SCHEMA.validate(traced.pop("trace"))
     assert traced == body
+
+
+def x86_loop(*lines):
+    """The hot loop of hand-written Intel-syntax assembly, laid out as given."""
+    asm = "\n".join(["f:", *lines, "ret"])
+    return asm_parser.find_loops(asm_parser.parse(asm, profile_loader.get_profile("intel_skylake")))[0]
+
+
+def counted(*body, step=4):
+    return x86_loop(".LBB0_1:", *body, f"add rbx, {step}", "cmp rbx, r9", "jb .LBB0_1")
+
+
+# Cut down from an `i += 4` aggregate that Clang SLP-vectorized.
+SLP = ("vmovdqu xmm2, xmmword ptr [rdi + 4*rbx]", "vpcmpgtd xmm4, xmm2, xmm0")
+TAIL_REMARK = "k.cpp:9:5: remark: unrolled loop by a factor of 2 with run-time trip count [-Rpass=loop-unroll]\n"
+
+
+@pytest.mark.parametrize("remarks", ["", TAIL_REMARK, TAIL_REMARK + TAIL_REMARK.replace(":9:", ":3:")])
+def test_x86_stride_of_unrolled_slp_loop_beats_remarks_about_other_loops(remarks):
+    assert runner.work_per_iteration(counted(*SLP), remarks) == (4, "loop counter")
+
+
+@pytest.mark.parametrize("body, step", [
+    (("vpaddd xmm1, xmm1, xmmword ptr [rdi + rbx]",), 16),              # counter is a byte offset
+    (("shl rax, 4", "vpaddd xmm1, xmm1, xmmword ptr [rax]"), 4),        # address moves unclearly
+    (("vpaddd ymm1, ymm1, ymmword ptr [rdi + 8*rbx]",), 4),             # 8 B per step is fine ...
+    (("vpaddd xmm1, xmm1, xmmword ptr [rdi + 8*rbx]", "add rdi, 32"), 2),  # ... 24 B is not
+    (("vpaddd xmm1, xmm1, xmm0",), 4),                                  # nothing to check against
+    (("vpaddd xmm1, xmm1, xmmword ptr [rdi + 4*rbx]",), 1),             # counter counts vectors
+])
+def test_x86_stride_refuses_untrustworthy_counters(body, step):
+    loop = counted(*body, step=step)
+    if body[0].startswith("vpaddd ymm1"):
+        assert runner.work_per_iteration(loop, "") == (4, "loop counter")
+        return
+    with pytest.raises(mseries.WorkUnknown, match="no vectorizer remarks"):
+        runner.work_per_iteration(loop, "")
+
+
+def test_x86_rotated_loop_outranks_its_scalar_tail():
+    loop = x86_loop(
+        "jmp .LBB0_2",
+        ".LBB0_1:                                # in Loop: Header=BB0_2 Depth=1",
+        "add rbx, 4", "cmp rbx, r9", "jae .LBB0_3",
+        ".LBB0_2:                                # =>This Inner Loop Header: Depth=1",
+        *SLP, "jmp .LBB0_1",
+        ".LBB0_3:                                # =>This Inner Loop Header: Depth=1",
+        "add eax, dword ptr [rdi + 4*rbx]", "inc rbx", "cmp rbx, rdx", "jne .LBB0_3")
+    assert loop.label == ".LBB0_1" and loop.depth == 1
+
+
+def test_x86_stride_from_index_register_when_a_down_counter_closes_the_loop():
+    loop = x86_loop(".LBB0_1:", "vmovdqu xmm1, xmmword ptr [rbp + 4*rbx]",
+                    "vmovdqu xmm2, xmmword ptr [rbp + 4*rbx + 16]", "add rbx, 8", "add r15, -2", "jne .LBB0_1")
+    assert runner.work_per_iteration(loop, "") == (8, "loop counter")
+
+
+@pytest.mark.parametrize("extra, kind", [
+    ([], cache_sim.AddressUnderivable),                           # a spilled pointer, reloaded
+    (["mov qword ptr [rsp - 8], rax"], cache_sim.TraceUnknown),   # the slot changes: pointer chasing
+])
+def test_x86_stack_reload_is_not_pointer_chasing(extra, kind):
+    loop = x86_loop(".LBB0_1:", "mov rax, qword ptr [r11 + 4*rbx]", "mov r11, qword ptr [rsp - 8]", *extra,
+                    "add rbx, 4", "cmp rbx, r9", "jb .LBB0_1")
+    with pytest.raises(cache_sim.TraceUnknown) as error:
+        cache_sim.streams_from_loop(loop, 1 << 20)
+    assert type(error.value) is kind

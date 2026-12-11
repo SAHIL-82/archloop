@@ -246,6 +246,14 @@ class AddressUnderivable(TraceUnknown):
     """An address stride cannot be derived, although no loaded value feeds the address."""
 
 
+def _spill_reload(instructions: list, load) -> bool:
+    """A read of a stack slot the loop never writes: the same value every iteration."""
+    def slot(i):
+        return i.mem and i.mem.base == "rsp" and not i.mem.index
+
+    return bool(slot(load)) and not any(i.is_store and slot(i) and i.mem.disp == load.mem.disp for i in instructions)
+
+
 def _from_loaded_data(instructions: list, position: int, register: str) -> bool:
     """Does `register`, as read at `position`, derive from a load the loop makes?"""
     seen, todo = set(), [(position, register)]
@@ -257,7 +265,7 @@ def _from_loaded_data(instructions: list, position: int, register: str) -> bool:
             if register in writer.writes:
                 if at not in seen:
                     seen.add(at)
-                    if writer.is_load:
+                    if writer.is_load and not _spill_reload(instructions, writer):
                         return True
                     todo += [(at, name) for name in list(writer.data_reads) + list(writer.addr_regs)]
                 break
