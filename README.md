@@ -1,6 +1,6 @@
 # ArchLoop
 
-**Closed-loop, verifiable C++ numerical kernel optimization powered by Clang diagnostics, Agnes 3.0 Flash, differential verification, Google Benchmark, and `llvm-mca`.**
+**Closed-loop, verifiable C++ numerical kernel optimization powered by Clang diagnostics, Agnes 3.0 Flash, differential verification, Google Benchmark, `llvm-mca`, and a CPU microarchitecture simulator.**
 
 Compilers routinely emit missed-vectorization remarks on branchy Array-of-Structures (AoS) loops, while raw LLM code rewrites can silently introduce off-by-one bugs, semantic drift, or performance regressions. ArchLoop closes that loop: it extracts real compiler diagnostics, uses Agnes 3.0 Flash to propose portable C++17 rewrites, independently checks candidate outputs with bit-exact differential tests and real hardware benchmarks, and requires human approval before the final full-dataset run.
 
@@ -8,13 +8,16 @@ Compilers routinely emit missed-vectorization remarks on branchy Array-of-Struct
 
 ## Architecture
 
-ArchLoop is organized as a three-layer stack separating deterministic C++ execution from AI orchestration and human review:
+ArchLoop separates deterministic C++ execution from AI orchestration, static prediction, and human review:
 
 | Layer | Directory | Tech Stack | Responsibility |
 | :--- | :--- | :--- | :--- |
 | **Execution Engine** | `/engine` | C++17, Clang (`-O3 -march=native -Rpass*`), CMake, Google Benchmark | Compiles `baseline_kernel.hpp`, `candidate_kernel.hpp`, and `negative_control.hpp`; runs deterministic dataset generation (`dataset_gen`), 8-case differential testing (`verifier`), real timing (`bench_runner`), and full-dataset execution (`executor`). |
 | **Orchestration Backend** | `/backend` | Python, FastAPI, Agnes 3.0 Flash, `llvm-mca` | Probes host hardware (`hw_probe.py`), captures Clang vectorization remarks (`clang_runner.py`), runs bounded 3-attempt Agnes synthesis with HTTP 429 backoff (`agnes_client.py`), enforces static safety checks and concurrency locks (`orchestrator.py`), analyzes emitted `.s` assembly (`asm_metrics.py`, `custom_cpp.py`), and logs runtime failures (`failure_logger.py`). |
-| **Workbench UI** | `/frontend` | React, TypeScript, Tailwind CSS, Vite | Provides Showcase, Workbench, Benchmarks, and Failure Log views; displays side-by-side code diffs, before/after Clang remarks, static assembly metrics, `M records/s` benchmark tables, and the Human Review Gate. |
+| **Silicon Simulator** | `/simulators` | Python, Clang assembly output | Predicts steady-state loop timing for Apple Silicon, Intel/AMD x86-64, and Snapdragon X Elite cores. Served by the backend under `/api/simulator`. |
+| **Workbench UI** | `/frontend` | React, TypeScript, Tailwind CSS, Vite | Provides Showcase, Workbench, Benchmarks, and Failure Log views; displays side-by-side code diffs, before/after Clang remarks, static assembly metrics, `M records/s` benchmark tables, the Human Review Gate, and the **Test Run on Silicon Sim** panel. |
+
+**Kernel contract:** Agnes may modify only `engine/include/candidate_kernel.hpp`. The baseline, negative control, telemetry types, and harness are read-only to it. The committed candidate is a baseline-equivalent stub, so every run starts from scratch.
 
 ---
 
@@ -42,11 +45,33 @@ ArchLoop is organized as a three-layer stack separating deterministic C++ execut
 
 ---
 
+## Silicon Simulator
+
+After a run, **Test Run on Silicon Sim** compares the original and rewritten kernels on a chosen processor profile. It compiles to assembly and analyses it; the submitted code is never executed. See [`simulators/README.md`](simulators/README.md) for the model and its limits.
+
+| Family | Profiles | Status |
+| :--- | :--- | :--- |
+| **Apple Silicon** | M1 Firestorm, M3 Everest, M4 Everest | A profile matching your Mac can be calibrated; the committed report is for M3 |
+| **Intel / AMD x86-64** | Skylake, Raptor Cove, Zen 4, Zen 5 | Uncalibrated model estimate |
+| **Snapdragon X Elite** | Oryon (X1E-80-100) | Unvalidated model estimate |
+
+* **Calibration (Apple M3, hardware counters, 15 kernels):** mean absolute error **23.9%** across all kernels and **25.6%** on L1 compute kernels, with the faster/slower direction correct on **4/4** kernel pairs. Predicted speedups can be far off in size (`gemm`: predicted 32×, measured 12.8×), so read them as directional.
+* **Not modelled:** multiple cores, branch mispredicts on Apple and x86 profiles, thermals, and overlap between outer-loop iterations.
+* **Toolchain limits:** Apple profiles need the macOS C++ headers, so on Linux they fail to compile. The Zen 5 and Snapdragon profiles need a Clang that knows `znver5` and `oryon-1` (Clang 18 does not).
+
+```bash
+sudo python3 -m simulators.calibration.run_calibration              # PMU counters (macOS)
+python3 -m simulators.calibration.run_calibration --mode=wallclock  # no root
+```
+
+---
+
 ## Where Agnes 3.0 Flash Is Used
 
 * **Bottleneck Diagnosis & Strategy:** Receives Clang `-Rpass-missed` / `-Rpass-analysis` remarks, target hardware profile details, optimization purpose (`Max Throughput`, `Low Memory / No-Copy`, `Power / Single-Core`), and optional user constraints.
 * **Constrained Code Synthesis:** Generates structured JSON containing a concise technical diagnosis, strategy, hardware levers, assumptions, limitations, and portable C++17 code (raw SIMD intrinsics and unsafe system/I/O calls are rejected prior to compilation).
 * **Bounded Retry Loop:** Up to **3 attempts** per run, feeding compiler errors, `verifier` mismatches, or speed-gate rejections back into the next attempt, with exponential backoff on HTTP 429 rate limits (testable live via the UI's **Simulate HTTP 429** toggle).
+* **Model Fallback:** Uses `agnes-3.0-flash`, falling back to `agnes-2.5-flash` if the first returns HTTP 404.
 * **Full Traceability:** Every run surfaces attempt counts, token usage, estimated API cost (typically under `$0.001` per run in testing), and raw failure details.
 
 ---
@@ -87,18 +112,90 @@ Exact speedups vary across live Agnes generations; representative verified runs 
 * **Toolchains:** `clang++` (C++17), `cmake`, `make`, Python 3.10+, Node.js 18+, and an Agnes API key.
 * **Optional (`llvm-mca`):** On macOS, install Homebrew LLVM (`brew install llvm`) for static pipeline simulation (`/opt/homebrew/opt/llvm/bin/llvm-mca`). On Ubuntu/WSL2, install `llvm`.
 
-### 1. Clone, Configure `.env`, and Build the C++ Engine
+### 1. Clone, configure `.env`, and build the C++ engine
 
 ```bash
-git clone [https://github.com/SAHIL-82/archloop.git](https://github.com/SAHIL-82/archloop.git)
+git clone https://github.com/SAHIL-82/archloop.git
 cd archloop
 
-# Configure your Agnes API key (gitignored)
+# Agnes API key (.env is gitignored)
 echo "AGNES_API_KEY=your_api_key_here" > .env
 
-# Build the native C++17 engine and Google Benchmark targets
+# Native C++17 engine and Google Benchmark targets (CMake downloads Benchmark on first run)
 cmake -S engine -B engine/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++
 cmake --build engine/build -j
 
-# Generate the local 1M telemetry dataset (gitignored)
+# Local 1M-record telemetry dataset (gitignored)
+mkdir -p datasets
 ./engine/build/dataset_gen datasets/telemetry_1m.bin 1000000 42
+
+# Differential verifier (run from the repo root; exit 0 means all 8 cases pass)
+./engine/build/verifier
+```
+
+If Google Benchmark fails to compile on Linux with `-Werror,-Winvalid-feature-combination`, add `-DBENCHMARK_ENABLE_WERROR=OFF` to the first `cmake` command and build again.
+
+### 2. Start the backend (port 8000)
+
+```bash
+python3 -m venv backend/.venv
+backend/.venv/bin/pip install -r backend/requirements.txt
+cd backend && .venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+### 3. Start the UI (second terminal)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open **http://localhost:5173**. Use that exact origin: the backend's CORS policy allows no other.
+
+---
+
+## API
+
+| Endpoint | Purpose |
+| :--- | :--- |
+| `GET /api/system` | Host probe, targets, purposes, workloads, and kernel sources |
+| `POST /api/baseline` | Clang remarks and, in Mode 1, baseline timing |
+| `POST /api/optimize` | Bounded Agnes optimization run |
+| `POST /api/custom_cpp` | Static analysis of a custom snippet |
+| `POST /api/execute` | Full-dataset run after approval |
+| `POST /api/reject` | Restore the stub candidate and rebuild |
+| `GET /api/history` | Run history |
+| `GET /api/failures` | Failure log (`limit`, `format=download`) |
+| `GET /api/simulator/profiles` | Simulator processor profiles |
+| `POST /api/simulator/run` | Pipeline view of one kernel |
+| `POST /api/simulator/compare` | Before/after prediction for two kernels |
+
+Run history and failures are written to `benchmarks/history.json` and `benchmarks/failures.jsonl` (both gitignored).
+
+---
+
+## Tests
+
+```bash
+cd backend && .venv/bin/pytest -q   # one live Agnes call; skipped without an API key
+```
+
+```bash
+pip install -r simulators/requirements.txt
+python3 -m pytest simulators/tests -q   # from the repo root
+```
+
+```bash
+cd frontend && npm run build && npm run lint
+```
+
+Parts of both Python suites depend on the host toolchain (see **Toolchain limits** above), so expect failures on Linux with Clang 18.
+
+---
+
+## Security Notes
+
+* Never commit `.env` or print `AGNES_API_KEY`.
+* The custom C++ validator and the simulator screening are blocklist/allowlist checks, **not a sandbox**. Run ArchLoop on a trusted machine, or inside a container or microVM, and do not expose the backend to a network.
+* Mode 1 compiles and runs model-generated code on your machine after static safety checks.
