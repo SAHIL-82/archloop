@@ -1,5 +1,7 @@
 # ArchLoop
 
+[![CI](https://github.com/SAHIL-82/archloop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SAHIL-82/archloop/actions/workflows/ci.yml)
+
 **Closed-loop, verifiable C++ numerical kernel optimization powered by Clang diagnostics, Agnes 3.0 Flash, differential verification, Google Benchmark, `llvm-mca`, and a CPU microarchitecture simulator.**
 
 Compilers routinely emit missed-vectorization remarks on branchy Array-of-Structures (AoS) loops, while raw LLM code rewrites can silently introduce off-by-one bugs, semantic drift, or performance regressions. ArchLoop closes that loop: it extracts real compiler diagnostics, uses Agnes 3.0 Flash to propose portable C++17 rewrites, independently checks candidate outputs with bit-exact differential tests and real hardware benchmarks, and requires human approval before the final full-dataset run.
