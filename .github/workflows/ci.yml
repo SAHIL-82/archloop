@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.suite.name }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Pinned: the simulator tests check exact figures for code this Clang emits.
+        os: [ubuntu-26.04, macos-26]
+        suite:
+          - name: backend
+            tests: backend/tests
+          - name: simulators-arm
+            tests: simulators/tests --ignore-glob=*/test_x86_*.py
+          - name: simulators-x86
+            tests: simulators/tests/test_x86_*.py
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: "*/requirements.txt"
+
+      # Clang 21 matches the Apple Clang major version on macOS. Clang 22 unrolls some loops the tests pin,
+      # and Google Benchmark 1.9.1 does not build with it under -Werror.
+      - name: Install LLVM tools (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy clang-21 llvm-21
+          echo /usr/lib/llvm-21/bin >> "$GITHUB_PATH"
+
+      - name: Install LLVM tools (macOS)
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: brew install --quiet llvm  # keg-only: Apple Clang stays the default clang++
+
+      - name: Install Python packages
+        run: pip install -q -r backend/requirements.txt -r simulators/requirements.txt
+
+      - name: Show toolchain
+        run: |
+          clang++ --version
+          "$(command -v llvm-mca || echo /opt/homebrew/opt/llvm/bin/llvm-mca)" --version
+          cmake --version
+          if [ "$RUNNER_OS" = macOS ]; then sysctl -n machdep.cpu.brand_string; else lscpu | grep 'Model name'; fi
+
+      - name: Build engine and run the C++ verifier
+        if: matrix.suite.name == 'backend'
+        run: |
+          cmake -S engine -B engine/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build engine/build -j
+          mkdir -p datasets
+          ./engine/build/dataset_gen datasets/telemetry_1m.bin 1000000 42
+          ./engine/build/verifier
+
+      - name: Run tests
+        run: python -m pytest ${{ matrix.suite.tests }} -ra --durations=10 --junitxml=report.xml
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: junit-${{ matrix.os }}-${{ matrix.suite.name }}
+          path: report.xml
+
+  summary:
+    name: Test summary
+    if: always()
+    needs: test
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: junit-*
+          path: reports
+
+      - name: Count passed and skipped tests
+        shell: python
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          import os, sys
+          import xml.etree.ElementTree as ET
+          from collections import Counter, defaultdict
+          from pathlib import Path
+
+          counts, reasons = defaultdict(Counter), defaultdict(lambda: defaultdict(list))
+          for report in sorted(Path("reports").glob("junit-*/report.xml")):
+              runner = "macOS" if "macos" in report.parent.name else "Ubuntu"
+              for case in ET.parse(report).iter("testcase"):
+                  skipped = case.find("skipped")
+                  if skipped is not None:
+                      counts[runner]["skipped"] += 1
+                      reasons[runner][skipped.get("message")].append(case.get("name"))
+                  elif case.find("failure") is not None or case.find("error") is not None:
+                      counts[runner]["failed"] += 1
+                  else:
+                      counts[runner]["passed"] += 1
+
+          lines = ["## Test summary", "", "| Runner | Passed | Skipped | Failed |", "|---|---|---|---|"]
+          for runner, c in counts.items():
+              lines.append(f"| {runner} | {c['passed']} | {c['skipped']} | {c['failed']} |")
+          for runner in counts:
+              lines += ["", f"### Skipped on {runner}: {counts[runner]['skipped']}", ""]
+              for reason, names in sorted(reasons[runner].items(), key=lambda item: -len(item[1])):
+                  lines += [f"- **{len(names)}** - {reason}", f"  - {', '.join(f'`{n}`' for n in names)}"]
+          ok = os.environ["TEST_RESULT"] == "success"
+          if not ok:
+              lines += ["", f"**Test jobs: {os.environ['TEST_RESULT']}. The counts above may be incomplete.**"]
+          text = "\n".join(lines) + "\n"
+          print(text)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(text)
+          sys.exit(not ok)
