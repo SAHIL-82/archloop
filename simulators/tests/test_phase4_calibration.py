@@ -17,6 +17,9 @@ from simulators.profiles.loader import get_profile
 
 apple_silicon = pytest.mark.skipif(platform.system() != "Darwin" or platform.machine() != "arm64",
                                    reason="needs an Apple Silicon Mac")
+CPU = run_calibration.detect_host()["brand"] if platform.system() == "Darwin" else ""
+steady_clock = pytest.mark.skipif("Virtual" in CPU, reason=f"needs a physical Apple Silicon Mac: {CPU} shares its "
+                                                           "host, so timings vary by more than this test allows")
 M3 = "apple_m3_everest"
 
 
@@ -35,6 +38,7 @@ def dot_timings(harness):
 # ---- harness -------------------------------------------------------------
 
 @apple_silicon
+@steady_clock
 def test_wallclock_timings_are_positive_and_k8_is_not_slower(dot_timings):
     for timing in dot_timings.values():
         assert timing["mode"] == "wallclock" and timing["fallback_reason"] is None
@@ -46,6 +50,7 @@ def test_wallclock_timings_are_positive_and_k8_is_not_slower(dot_timings):
 
 
 @apple_silicon
+@steady_clock
 def test_dependent_add_chain_measures_one_cycle_per_op(harness):
     """Checks the wall-clock cycle conversion against a loop whose cost is known."""
     timing = harness.measure(harness.build(get_kernel("scalar_int_chain")), "wallclock", trials=7)
