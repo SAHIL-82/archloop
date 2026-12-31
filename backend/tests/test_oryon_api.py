@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from main import app
+from simulators.tests.test_phase1_m_series import needs_apple_sdk
 
 client = TestClient(app)
 needs_clang = pytest.mark.skipif(not shutil.which("clang++"), reason="clang++ not available")
@@ -102,6 +103,7 @@ def test_other_processors_refuse_snapdragon_settings(profile, field):
 
 
 @needs_clang
+@needs_apple_sdk
 def test_apple_responses_carry_nothing_new():
     status, body = post("compare", profile_id=M3, original_cpp=SERIAL, optimized_cpp=VECTOR)
     assert status == 200, body
@@ -109,7 +111,8 @@ def test_apple_responses_carry_nothing_new():
 
 
 @needs_clang
-@pytest.mark.parametrize("profile", [SDX, M3, "apple_m4_everest"])
+@pytest.mark.parametrize("profile", [SDX, pytest.param(M3, marks=needs_apple_sdk),
+                                     pytest.param("apple_m4_everest", marks=needs_apple_sdk)])
 def test_the_benchmark_kernel_pair_is_modelled(profile):
     root = Path(__file__).resolve().parents[2]
     status, body = post("compare", profile_id=profile,

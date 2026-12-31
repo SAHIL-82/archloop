@@ -12,6 +12,7 @@ from simulators.engine.model import UnmodeledInstruction
 from simulators.frontend import aarch64_parser as parser
 from simulators.frontend import compiler_driver as driver
 from simulators.profiles import loader
+from simulators.tests.test_phase1_m_series import needs_apple_sdk
 
 SIM_DIR = Path(__file__).resolve().parents[1]
 M1, M3, M4, CYCLONE = "apple_m1_firestorm", "apple_m3_everest", "apple_m4_everest", "llvm_cyclone_baseline"
@@ -84,6 +85,7 @@ def test_critical_chain_and_port_report():
 
 
 @pytest.mark.skipif(not driver.find_clang(), reason="clang++ not available")
+@needs_apple_sdk
 def test_compiled_dot_product_matches_the_fixture():
     source = ("#include <cstddef>\nfloat f(const float* a,const float* b,size_t n){float s=0;"
               "for(size_t i=0;i<n;++i)s+=a[i]*b[i];return s;}")
@@ -252,6 +254,7 @@ FAST = HEAD + "#pragma clang loop vectorize_width(4) interleave_count(8)\n" + TA
 
 
 @pytest.mark.skipif(not driver.find_clang(), reason="clang++ not available")
+@needs_apple_sdk
 def test_compare_naive_against_eight_accumulators():
     result = compare(NAIVE, FAST, M1)
     card = result["verification_card"]

@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from main import app  # noqa: E402
 from simulators.engine import compare as mseries  # noqa: E402
+from simulators.tests.test_phase1_m_series import needs_apple_sdk  # noqa: E402
 from simulators.x86 import asm_parser, cache_sim, profile_loader, runner, x86_compiler  # noqa: E402
 
 client = TestClient(app)
@@ -205,6 +206,7 @@ def test_tlb_and_avx512_advisories_reach_the_api():
 
 # ---- Apple Silicon is unchanged ------------------------------------------------
 
+@needs_apple_sdk
 def test_apple_run_is_exactly_the_m_series_engine():
     status, body = post("run", profile_id=M3, cpp_code=SAXPY, working_set_bytes=4 << 20)
     assert status == 200, body
@@ -213,6 +215,7 @@ def test_apple_run_is_exactly_the_m_series_engine():
     assert not {"arch", "calibration_badge", "advisories", "hazards"} & set(body)
 
 
+@needs_apple_sdk
 def test_apple_compare_keeps_its_keys_and_values():
     status, body = post("compare", profile_id=M3, original_cpp=SAXPY, optimized_cpp=SAXPY)
     assert status == 200, body

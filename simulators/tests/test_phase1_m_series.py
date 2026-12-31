@@ -1,5 +1,6 @@
 import json
 import logging
+import platform
 from pathlib import Path
 
 import pytest
@@ -128,7 +129,23 @@ def test_cyclone_model_warning_is_logged(caplog):
 needs_clang = pytest.mark.skipif(not driver.find_clang(), reason="clang++ not available")
 
 
+def lacks_apple_sdk():
+    """True where Apple targets cannot include C++ headers. Never true on macOS: a failure there is a bug."""
+    if platform.system() == "Darwin":
+        return False
+    try:
+        driver.compile_kernel("#include <cstddef>\nint f() { return 1; }", loader.get_profile("apple-m4"))
+    except driver.CompileError:
+        return True
+    return False
+
+
+needs_apple_sdk = pytest.mark.skipif(
+    lacks_apple_sdk(), reason="needs the macOS SDK: Clang finds no C++ headers for arm64-apple-macosx on this host")
+
+
 @needs_clang
+@needs_apple_sdk
 @pytest.mark.parametrize("mcpu", ["apple-m1", "apple-m4"])
 def test_dot_product_hot_loop(mcpu):
     profile = loader.get_profile(mcpu)

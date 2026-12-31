@@ -7,10 +7,12 @@ from fastapi.testclient import TestClient
 from main import app
 from routers import simulator
 from services.paths import INCLUDE
+from simulators.tests.test_phase1_m_series import needs_apple_sdk
 
 client = TestClient(app)
 needs_clang = pytest.mark.skipif(not shutil.which("clang++"), reason="clang++ not available")
 M3 = "apple_m3_everest"
+APPLE_M3 = pytest.param(M3, marks=needs_apple_sdk)
 
 NAIVE = """#include <cstddef>
 float f(const float* a, std::size_t n) {
@@ -51,6 +53,7 @@ def test_profiles_are_grouped_by_family():
 
 
 @needs_clang
+@needs_apple_sdk
 def test_run_returns_the_pipeline_view():
     r = client.post("/api/simulator/run", json={"profile_id": M3, "cpp_code": SAXPY, "working_set_bytes": 4 << 20})
     assert r.status_code == 200, r.text
@@ -62,6 +65,7 @@ def test_run_returns_the_pipeline_view():
 
 
 @needs_clang
+@needs_apple_sdk
 def test_compare_returns_the_card():
     r = client.post("/api/simulator/compare", json={"profile_id": M3, "original_cpp": SAXPY, "optimized_cpp": SAXPY})
     assert r.status_code == 200, r.text
@@ -74,6 +78,7 @@ def test_compare_returns_the_card():
 
 
 @needs_clang
+@needs_apple_sdk
 @pytest.mark.parametrize("working_set", [None, 4 << 20])
 def test_compare_runs_on_archloops_own_kernels(working_set):
     r = client.post("/api/simulator/compare", json={
@@ -153,7 +158,7 @@ WITH_CALL = ("#include <cstddef>\n#include <cmath>\n"
 
 
 @needs_clang
-@pytest.mark.parametrize("profile", [M3, "amd_zen4", "intel_skylake", "oryon_x1e_80_100"])
+@pytest.mark.parametrize("profile", [APPLE_M3, "amd_zen4", "intel_skylake", "oryon_x1e_80_100"])
 def test_a_nested_kernel_is_modelled_and_disclosed_on_every_family(profile):
     r = client.post("/api/simulator/compare", json={
         "profile_id": profile, "original_cpp": NESTED, "optimized_cpp": NESTED, "working_set_bytes": 4 << 20})
@@ -163,7 +168,7 @@ def test_a_nested_kernel_is_modelled_and_disclosed_on_every_family(profile):
 
 
 @needs_clang
-@pytest.mark.parametrize("profile", [M3, "amd_zen4", "oryon_x1e_80_100"])
+@pytest.mark.parametrize("profile", [APPLE_M3, "amd_zen4", "oryon_x1e_80_100"])
 def test_a_call_in_the_hot_loop_is_still_422(profile):
     r = client.post("/api/simulator/run", json={"profile_id": profile, "cpp_code": WITH_CALL})
     assert r.status_code == 422 and "cannot model this kernel" in r.json()["error"], r.text

@@ -13,6 +13,7 @@ from simulators.oryon import runner as oryon
 from simulators.profiles.loader import get_profile
 from simulators.x86 import runner as x86
 from simulators.tests.test_oryon_phase1 import needs_oryon_clang
+from simulators.tests.test_phase1_m_series import needs_apple_sdk
 from simulators.x86 import x86_compiler
 
 pytestmark = [pytest.mark.skipif(not (x86_compiler.find_clang() and shutil.which("clang++")),
@@ -68,13 +69,15 @@ void f(v4* __restrict a, long n) {
     for (long i = 0; i < n; ++i) a[3 * i] += a[3 * i]; }"""
 
 ENGINES = {M4: mseries, ZEN4: x86, SKYLAKE: x86, ORYON: oryon}
+APPLE_M4 = pytest.param(M4, marks=needs_apple_sdk)
+EVERY_ENGINE = [APPLE_M4, ZEN4, SKYLAKE, ORYON]
 
 
 def codes(result):
     return {note["code"] for note in result["approximations"]}
 
 
-@pytest.mark.parametrize("profile", ENGINES)
+@pytest.mark.parametrize("profile", EVERY_ENGINE)
 def test_nested_loop_is_simulated_as_its_innermost_loop_with_a_disclosure(profile):
     result = ENGINES[profile].compare(STENCIL, STENCIL, profile, working_set_bytes=4 * MIB)
     nested = [n for n in result["approximations"] if n["code"] == "NESTED_LOOP"]
@@ -84,13 +87,14 @@ def test_nested_loop_is_simulated_as_its_innermost_loop_with_a_disclosure(profil
     assert result["speedup"] == pytest.approx(1.0)
 
 
-@pytest.mark.parametrize("profile", [M4, ORYON])
+@pytest.mark.parametrize("profile", [APPLE_M4, ORYON])
 def test_several_transformed_loops_pick_the_hot_one(profile):
     result = ENGINES[profile].compare(TWO_LOOPS, TWO_LOOPS, profile)
     assert "MULTIPLE_LOOPS" in codes(result)
     assert result["verification_card"]["work_per_iter"]["original"] > 1
 
 
+@needs_apple_sdk
 def test_hot_loop_lines_come_from_the_line_tables():
     profile = get_profile(M4)
     compiled = compiler_driver.compile_kernel(TWO_LOOPS, profile, extra_flags=mseries.ANALYSIS_FLAGS)
@@ -100,7 +104,7 @@ def test_hot_loop_lines_come_from_the_line_tables():
     assert mseries.hot_loop_lines("ldr x0, [x1]", loop) == set()
 
 
-@pytest.mark.parametrize("profile", [M4, ORYON])
+@pytest.mark.parametrize("profile", [APPLE_M4, ORYON])
 def test_a_register_stride_falls_back_to_l1_and_says_so(profile):
     result = ENGINES[profile].compare(RUNTIME_STRIDE, RUNTIME_STRIDE, profile, working_set_bytes=4 * MIB)
     assert {"memory_model_skipped", "PER_ITERATION_ESTIMATE"} <= codes(result)
@@ -129,7 +133,7 @@ def test_x86_reads_the_lanes_of_a_loop_vectorized_across_source_iterations(profi
     assert side["elements_per_iter"] == lanes
 
 
-@pytest.mark.parametrize("profile", ENGINES)
+@pytest.mark.parametrize("profile", EVERY_ENGINE)
 def test_a_call_in_the_hot_loop_is_still_refused(profile):
     with pytest.raises(ValueError, match="call"):
         ENGINES[profile].compare(CALL, CALL, profile, working_set_bytes=MIB)

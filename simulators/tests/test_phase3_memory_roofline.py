@@ -11,6 +11,7 @@ from simulators.engine.memory import CacheHierarchyOracle, CacheModel
 from simulators.engine.model import build_uops
 from simulators.frontend import compiler_driver as driver
 from simulators.profiles import loader
+from simulators.tests.test_phase1_m_series import needs_apple_sdk
 from simulators.tests.test_phase2_m_series import DOT_K8, FAST, M1, M4, NAIVE, loop_of, validate_trace
 
 KIB, MIB = 1 << 10, 1 << 20
@@ -197,6 +198,7 @@ def test_coherence_granule_warning(source, warns):
 # ---- compare ----------------------------------------------------------------
 
 @needs_clang
+@needs_apple_sdk
 def test_compare_shows_the_dram_wall():
     small = compare(NAIVE, FAST, M4, working_set_bytes=32 * KIB)
     large = compare(NAIVE, FAST, M4, working_set_bytes=64 * MIB)

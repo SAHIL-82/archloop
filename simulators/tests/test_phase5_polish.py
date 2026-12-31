@@ -8,6 +8,7 @@ from simulators.engine import analytical, model
 from simulators.engine.compare import _significant, compare, confidence, predict, simulate_kernel, speedup_band
 from simulators.frontend import aarch64_parser, compiler_driver
 from simulators.profiles.loader import get_profile
+from simulators.tests.test_phase1_m_series import needs_apple_sdk
 from simulators.tests.test_phase2_m_series import FAST, NAIVE, validate_trace
 from simulators.tests.test_phase4_calibration import FAKE, M3, SCALAR, apple_silicon
 
@@ -38,6 +39,7 @@ def test_byte_rate_modes_can_be_blended(read, write, cycles):
 
 
 @needs_clang
+@needs_apple_sdk
 def test_saxpy_is_three_cycles_per_sixteen_elements():
     profile = get_profile(M3)
     compiled = compiler_driver.compile_kernel(SAXPY, profile)
@@ -73,6 +75,7 @@ def test_range_ends_round_outwards(value, up, expected):
 
 
 @needs_clang
+@needs_apple_sdk
 def test_card_widens_with_a_worse_calibration(tmp_path, monkeypatch):
     plain = compare(NAIVE, FAST, M3)["verification_card"]
     assert plain["speedup_band_pct"] == 25 and "no hardware calibration" in plain["speedup_band_source"]
@@ -91,6 +94,7 @@ def test_card_widens_with_a_worse_calibration(tmp_path, monkeypatch):
 # ---- clock modes and single-kernel view ------------------------------------------
 
 @needs_clang
+@needs_apple_sdk
 def test_sustained_clock_changes_only_clock_dependent_results():
     in_core = [predict(SCALAR, M3, work=1, clock_mode=m)["cycles_per_element"] for m in ("peak", "sustained")]
     assert in_core[0] == in_core[1]
@@ -104,6 +108,7 @@ def test_sustained_clock_changes_only_clock_dependent_results():
 
 
 @needs_clang
+@needs_apple_sdk
 def test_single_kernel_view():
     view = simulate_kernel(SAXPY, M3, working_set_bytes=32 << 10, max_events=50)
     assert view["bottleneck"] and view["cycles_per_element"] > 0

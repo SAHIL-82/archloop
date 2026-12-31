@@ -1,4 +1,5 @@
 import os
+import platform
 
 import pytest
 from dotenv import load_dotenv
@@ -10,6 +11,13 @@ from services.paths import ROOT
 
 client = TestClient(app)
 NATIVE = ["-O3", "-march=native"]
+
+
+def needs_arm64(why):
+    return pytest.mark.skipif(platform.machine() not in ("arm64", "aarch64"), reason=f"needs an ARM64 host: {why}")
+
+
+NATIVE_X86 = "-march=native means x86-64 here, where Clang can vectorize the loop this test needs left scalar"
 
 
 def test_hw_probe():
@@ -30,6 +38,7 @@ def test_parse_remarks_synthetic():
     assert r[0]["file"] == "a.hpp" and r[0]["line"] == 9
 
 
+@needs_arm64(NATIVE_X86)
 def test_baseline_kernel_remarks():
     res = cr.check_remarks("baseline", NATIVE)
     assert res["ok"] and res["remarks"]
@@ -44,6 +53,7 @@ def test_negative_control_remarks():
     assert "analysis" in kinds and "missed" in kinds
 
 
+@needs_arm64("an x86-64 Clang rejects -march=armv8.2-a+simd unless given --target")
 def test_cross_target_static_no_timing():
     res = cr.check_remarks("baseline", ["-O3", "-march=armv8.2-a+simd", "-S"], emit_asm=True)
     assert res["ok"] and "timing" not in res
@@ -283,6 +293,7 @@ def test_custom_validation_blocks(bad):
     assert r.status_code == 400 and recs()[0]["stage"] == "input_validation"
 
 
+@needs_arm64(NATIVE_X86)
 def test_custom_sample_and_compile_asm_only():
     assert cc.validate(cc.SAMPLE) is None
     flags = cc.target_flags(orch.load_profiles()["targets"]["apple_silicon"])
@@ -307,6 +318,7 @@ def test_custom_success_after_retry(monkeypatch):
     assert recs()[0]["stage"] == "candidate_compile"
 
 
+@needs_arm64(NATIVE_X86)
 def test_custom_bounded_failure(monkeypatch):
     fake_custom(monkeypatch, [cc.SAMPLE] * 3)  # compiles but never vectorizes
     r = client.post("/api/custom_cpp", json={**CREQ, "code": cc.SAMPLE}).json()
@@ -319,6 +331,7 @@ def test_custom_rejects_unsafe_agnes_code(monkeypatch):
     assert r["outcome"] == "failed_all_attempts" and recs()[0]["error_code"] == "unsafe_agnes_code"
 
 
+@needs_arm64(NATIVE_X86)
 def test_custom_sample_misses_then_branchless_vectorizes():
     flags = cc.target_flags(orch.load_profiles()["targets"]["apple_silicon"])
     b = cc.compile_to_asm(cc.SAMPLE, flags)
@@ -390,6 +403,7 @@ def test_asm_metrics_arm_linux_syntax_and_immediates():
     assert m["function"]["conditional_branches"] == 2
 
 
+@needs_arm64(NATIVE_X86)
 def test_asm_metrics_real_clang_before_after():
     flags = cc.target_flags(orch.load_profiles()["targets"]["apple_silicon"])
     b = am.compute(*(lambda r: (r["asm"], r["remarks"], "apple_silicon"))(cc.compile_to_asm(cc.SAMPLE, flags)), mca_path="")
@@ -446,6 +460,7 @@ def test_custom_endpoint_returns_asm_evidence_not_asm(monkeypatch):
     assert "asm" not in r and "asm" not in r["after_asm_metrics"]
 
 
+@needs_arm64("-march=native emits x86-64 code here, which the Apple llvm-mca model cannot read")
 def test_real_llvm_mca_if_installed():
     if not am.find_mca():
         pytest.skip("llvm-mca not installed")

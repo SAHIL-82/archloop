@@ -1,15 +1,21 @@
 """Kernels that used to be refused with "no vectorizer remarks", or were miscounted."""
+import re
+import subprocess
 from pathlib import Path
 
 import pytest
 
 from simulators.engine import compare as mseries
+from simulators.frontend import compiler_driver
 from simulators.oryon import runner as oryon
+from simulators.profiles.loader import get_profile
 from simulators.tests.test_oryon_phase1 import needs_oryon_clang
+from simulators.tests.test_phase1_m_series import needs_apple_sdk
 
 pytestmark = needs_oryon_clang
 
 SDX, M3, M4 = "oryon_x1e_80_100", "apple_m3_everest", "apple_m4_everest"
+PROFILES = [SDX, pytest.param(M3, marks=needs_apple_sdk), pytest.param(M4, marks=needs_apple_sdk)]
 INCLUDE = Path(__file__).resolve().parents[2] / "engine" / "include"
 
 
@@ -81,16 +87,26 @@ def _compare(profile):
     return oryon.compare if profile == SDX else mseries.compare
 
 
-@pytest.mark.parametrize("profile", [SDX, M3, M4])
+def _skip_unless_clang_unrolls(source, profile):
+    """The loop stores one vector. Unrolling it adds a second store, and a third for the remainder."""
+    asm = compiler_driver.compile_kernel(source, get_profile(profile)).asm
+    if len(re.findall(r"\bst[rp]\s+q", asm)) == 1:
+        version = subprocess.run([compiler_driver.find_clang(), "--version"], capture_output=True, text=True).stdout
+        pytest.skip(f"needs a newer Clang: {version.splitlines()[0]} does not unroll this loop for M-series cores")
+
+
+@pytest.mark.parametrize("profile", PROFILES)
 def test_threshold_benchmark_kernel_is_modelled(profile):
     work = _compare(profile)(THRESHOLD, THRESHOLD, profile)["verification_card"]["work_per_iter"]
     assert work["original"] == work["optimized"] == (1 if profile == SDX else 8)
 
 
-@pytest.mark.parametrize("profile", [SDX, M3, M4])
+@pytest.mark.parametrize("profile", PROFILES)
 @pytest.mark.parametrize("name", KERNELS)
 def test_hand_written_neon_kernel_is_modelled(name, profile):
     source, on_oryon, on_apple = KERNELS[name]
+    if name == "vector_counted" and profile != SDX:
+        _skip_unless_clang_unrolls(source, profile)
     result = _compare(profile)(SCALAR, source, profile)
     assert result["optimized"]["elements_per_iter"] == (on_oryon if profile == SDX else on_apple)
     assert result["speedup"] > 0
