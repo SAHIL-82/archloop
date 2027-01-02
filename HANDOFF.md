@@ -19,7 +19,7 @@
 6. Run history: `benchmarks/history.json`; CORS allows http://localhost:5173
 
 # HANDOFF: demo defaults
-- `engine/include/candidate_kernel.hpp` is committed as a naive baseline-equivalent stub; Agnes optimizes from scratch. Reset anytime: `cp backend/config/candidate_stub.hpp engine/include/candidate_kernel.hpp`
+- `engine/include/candidate_kernel.hpp` is committed as an optimized rewrite, not the stub; each run starts from the candidate on disk. To have Agnes optimize from scratch, reset to the naive baseline-equivalent stub: `cp backend/config/candidate_stub.hpp engine/include/candidate_kernel.hpp`
 - Mode 1 speed gate: candidate one-shot median must be <= AoS baseline median * 0.90 (>= 1.10x, rules out timing noise) AND kernel-only median <= AoS baseline median (no comparison to any prior candidate).
 - `/api/system` also returns `negative_control_source` (UI shows it in the left diff pane for the negative-control workload), `custom_cpp_sample`, `custom_cpp_max_bytes`.
 - Agnes `diagnosis`/`strategy` are prompted to be 2-3 technical sentences, no meta-commentary.

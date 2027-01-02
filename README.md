@@ -6,6 +6,8 @@
 
 Compilers routinely emit missed-vectorization remarks on branchy Array-of-Structures (AoS) loops, while raw LLM code rewrites can silently introduce off-by-one bugs, semantic drift, or performance regressions. ArchLoop closes that loop: it extracts real compiler diagnostics, uses Agnes 3.0 Flash to propose portable C++17 rewrites, independently checks candidate outputs with bit-exact differential tests and real hardware benchmarks, and holds the final full-dataset run behind a human review gate in the UI.
 
+**New to this?** [How ArchLoop works](docs/how-it-works.md) follows one kernel through the real files and ends with 20 interview questions.
+
 Built with AI assistance (Claude Code).
 
 ---
